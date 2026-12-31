@@ -310,7 +310,7 @@ export default function DocumentDetail() {
         {/* ── Extracted fields ───────────────────────────────────────────── */}
         <SectionCard
           title="Extracted fields"
-          subtitle={deterministic ? 'Parsed by deterministic rules — review low-confidence values before use.' : 'Review low-confidence values before use.'}
+          subtitle="Confidence is an estimate. Check critical values against the source. Drawing geometry requires engineering review."
           actions={modeBadge}
           flush
         >

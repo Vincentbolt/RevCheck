@@ -9,7 +9,7 @@ import { useAuth } from '../../stores/auth';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtPct, humanize } from '../../lib/format';
 import DiscrepancyDrawer from '../verification/DiscrepancyDrawer';
 
-interface Order { id: string; number: string; revisionLabel?: string; status: string; currency: string; orderDate?: string; paymentTermsDays?: number; deliveryDays?: number; deliveryDate?: string; deliveryLocation?: string; incoterms?: string; freightResponsibility?: string; packagingInstructions?: string; requiresPartialShipment?: boolean; notes?: string; subtotal: number; discountPct: number; taxPct: number; total: number; productionStatus: string; productionProgressPct: number; verificationStatus: string; riskLevel?: string | null; quotationId?: string | null; createdAt: string; duplicate?: boolean; duplicateOfId?: string | null }
+interface Order { agreedVersion?: number; id: string; number: string; revisionLabel?: string; status: string; currency: string; orderDate?: string; paymentTermsDays?: number; deliveryDays?: number; deliveryDate?: string; deliveryLocation?: string; incoterms?: string; freightResponsibility?: string; packagingInstructions?: string; requiresPartialShipment?: boolean; notes?: string; subtotal: number; discountPct: number; taxPct: number; total: number; productionStatus: string; productionProgressPct: number; verificationStatus: string; riskLevel?: string | null; quotationId?: string | null; createdAt: string; duplicate?: boolean; duplicateOfId?: string | null }
 interface Line { id: string; productId?: string; description: string; partNumber?: string; customerPartNumber?: string; materialGrade?: string; drawingNumber?: string; drawingRevision?: string; tolerances?: string; finish?: string; quantity: number; unit: string; unitPrice: number; discountPct: number; lineTotal: number; matchStatus?: string; matchConfidence?: number; corrected?: boolean }
 interface Cost { materialCost: number; labourCost: number; machineCost: number; toolingCost: number; subcontractCost: number; packagingCost: number; logisticsCost: number; overheadCost: number; source: string }
 interface Detail { order: Order; customer: { id: string; name: string; code: string }; lines: Line[]; costs: Record<string, Cost>; quotation: { id: string; number: string; currentVersion: number } | null; approvals: Array<{ id: string; status: string; currentStep: number; createdAt: string }>; discrepancyCount: number; riskLevel?: string | null; profitability: Record<string, number> | null }
@@ -33,10 +33,11 @@ export default function OrderDetail() {
   const verification = useQuery({ queryKey: ['order', id, 'verification'], queryFn: () => api.get<Verification>(`/orders/${id}/verification`) });
   const documents = useQuery({ queryKey: ['order', id, 'documents'], queryFn: () => api.get<Array<{ id: string; name: string; originalFilename?: string; category: string; status: string; currentVersion: number }>>(`/orders/${id}/documents`) });
   const changeRequests = useQuery({ queryKey: ['change-requests', 'order', id], queryFn: () => api.get<Array<{ id: string; number: string; title: string; status: string; additionalCost: number }>>('/change-requests', { purchaseOrderId: id, pageSize: 50 }) });
-  const quotations = useQuery({ queryKey: ['quotations', 'options'], queryFn: () => api.get<Array<{ id: string; number: string; currentVersion: number; customerId: string }>>('/quotations', { pageSize: 100 }), enabled: linkOpen });
+  const customerId = q.data?.data.customer.id;
+  const quotations = useQuery({ queryKey: ['accepted-quotes', customerId], queryFn: () => api.get<Array<{id: string; number: string; version: number; currency: string}>>('/orders/accepted-quotes', { customerId }), enabled: linkOpen && !!customerId });
 
   const refresh = () => { void q.refetch(); void verification.refetch(); void documents.refetch(); void changeRequests.refetch(); };
-  const run = useAction(async (action: { path: string; body?: unknown }) => api.post(`/orders/${id}/${action.path}`, action.body), { success: 'Order updated', invalidate: ['orders', 'order'], onError: () => undefined });
+  const run = useAction(async (action: { path: string; body?: unknown }) => api.post(`/orders/${id}/${action.path}`, action.body), { success: 'Order updated', invalidate: ['orders', 'order', '/orders', 'dashboard', 'approvals'], onError: () => undefined });
 
   const act = async (path: string, body?: unknown) => {
     const res = await run.run({ path, body });
@@ -50,7 +51,7 @@ export default function OrderDetail() {
   const o = d.order;
   const p = d.profitability;
   const disc = verification.data?.data.discrepancies ?? [];
-  const isReceived = o.status === 'RECEIVED' || o.status === 'UNDER_VERIFICATION';
+  const isReceived = o.status === 'RECEIVED' || o.status === 'UNDER_VERIFICATION' || o.status === 'VERIFIED';
   const costTotal = (l: Line) => { const c = d.costs[l.id]; return c ? c.materialCost + c.labourCost + c.machineCost + c.toolingCost + c.subcontractCost + c.packagingCost + c.logisticsCost + c.overheadCost : null; };
 
   return (
@@ -62,10 +63,10 @@ export default function OrderDetail() {
         meta={<><StatusBadge status={o.status} /><StatusBadge status={o.verificationStatus} label={`Verification ${humanize(o.verificationStatus).toLowerCase()}`} />{d.riskLevel && d.riskLevel !== 'NONE' && <SeverityBadge severity={d.riskLevel} />}{o.duplicate && <Badge className="bg-orange-500/10 text-orange-300 ring-orange-400/25">Possible duplicate</Badge>}</>}
         actions={(
           <>
-            {canWrite && isReceived && <Button loading={run.loading} onClick={() => act('verify', undefined)}><ShieldCheck className="h-4 w-4" /> Run verification</Button>}
+            {canWrite && isReceived && o.agreedVersion != null && <Button loading={run.loading} onClick={() => act('verify', undefined)}><ShieldCheck className="h-4 w-4" /> Run verification</Button>}
             <Link to={`/orders/${id}/compare`}><Button variant="secondary"><FileSearch className="h-4 w-4" /> Compare documents</Button></Link>
             {canWrite && <Link to={`/orders/${id}/edit`}><Button variant="secondary">Edit</Button></Link>}
-            {canWrite && (o.status === 'VERIFIED' || o.status === 'UNDER_VERIFICATION') && <Button variant="success" loading={run.loading} onClick={() => act('submit', undefined)}><CheckSquare className="h-4 w-4" /> Submit for approval</Button>}
+            {canWrite && o.status === 'VERIFIED' && !!o.agreedVersion && <Button variant="success" loading={run.loading} onClick={() => act('submit', undefined)}><CheckSquare className="h-4 w-4" /> Submit for approval</Button>}
             {canWrite && !['CANCELLED', 'COMPLETED', 'IN_PRODUCTION'].includes(o.status) && <Button variant="ghost" onClick={() => setConfirm('cancel')}>Cancel order</Button>}
           </>
         )}
@@ -108,11 +109,11 @@ export default function OrderDetail() {
               { label: 'Incoterms', value: o.incoterms },
               { label: 'Freight responsibility', value: humanize(o.freightResponsibility) },
               { label: 'Partial shipments', value: o.requiresPartialShipment ? 'Allowed' : 'Not allowed' },
-              { label: 'Quotation', value: d.quotation ? <Link to={`/quotations/${d.quotation.id}`} className="text-brand-300 hover:text-brand-200">{d.quotation.number} · v{d.quotation.currentVersion}</Link> : <span className="text-amber-300">Not linked</span> },
+              { label: 'Quotation', value: d.quotation ? <Link to={`/quotations/${d.quotation.id}`} className="text-brand-300 hover:text-brand-200">{d.quotation.number} · {o.agreedVersion ? 'v' + o.agreedVersion : 'Confirm version'}</Link> : <span className="text-amber-300">Not linked</span> },
               { label: 'Packaging', value: o.packagingInstructions },
               { label: 'Notes', value: o.notes },
             ]} />
-            {!d.quotation && canWrite && <div className="mt-4"><Button variant="secondary" size="sm" onClick={() => setLinkOpen(true)}>Link an approved quotation</Button></div>}
+            {isReceived && canWrite && <div className="mt-4"><Button variant="secondary" size="sm" onClick={() => setLinkOpen(true)}>Select accepted quotation</Button></div>}
           </SectionCard>
           <div className="space-y-4">
             <SectionCard title="Production" actions={canWrite && o.status === 'APPROVED' ? <Button variant="secondary" size="sm" onClick={() => setProduction({ status: o.productionStatus === 'NOT_STARTED' ? 'IN_PROGRESS' : o.productionStatus, progress: o.productionProgressPct })}>Update</Button> : undefined}>
@@ -247,8 +248,8 @@ export default function OrderDetail() {
 
       <DiscrepancyDrawer id={openDisc} onClose={() => { setOpenDisc(null); refresh(); }} />
       <ConfirmDialog open={confirm === 'cancel'} title="Cancel this order?" message={`PO ${o.number} will be cancelled and excluded from production. Verification history is retained.`} confirmLabel="Cancel order" loading={run.loading} onConfirm={async () => { await act('cancel', { reason: 'Cancelled by user' }); setConfirm(null); }} onCancel={() => setConfirm(null)} />
-      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Link an approved quotation" size="sm" footer={<><Button variant="secondary" onClick={() => setLinkOpen(false)}>Cancel</Button><Button loading={run.loading} disabled={!linkQuotation} onClick={async () => { await act(`link-quotation`, { quotationId: linkQuotation }); setLinkOpen(false); }}>Link</Button></>}>
-        <Field label="Quotation" required><Select value={linkQuotation} onChange={(e) => setLinkQuotation(e.target.value)}><option value="">Select…</option>{(quotations.data?.data ?? []).map((qt) => <option key={qt.id} value={qt.id}>{qt.number} · v{qt.currentVersion}</option>)}</Select></Field>
+      <Modal open={linkOpen} onClose={() => setLinkOpen(false)} title="Select accepted quotation" description="Changing the link cancels any pending approval. Run verification again before submitting." size="sm" footer={<><Button variant="secondary" onClick={() => setLinkOpen(false)}>Cancel</Button><Button loading={run.loading} disabled={!linkQuotation} onClick={async () => { const [quotationId, version] = linkQuotation.split('/'); await act('link-quotation?version=' + version, { quotationId }); setLinkOpen(false); }}>Link</Button></>}>
+        <Field label="Quotation" required><Select value={linkQuotation} onChange={(e) => setLinkQuotation(e.target.value)}><option value="">Select…</option>{(quotations.data?.data ?? []).map((qt) => <option key={qt.id + '/' + qt.version} value={qt.id + '/' + qt.version}>{qt.number} · v{qt.version} · {qt.currency}</option>)}</Select></Field>
       </Modal>
       {production && (
         <Modal open onClose={() => setProduction(null)} title="Update production status" size="sm" footer={<><Button variant="secondary" onClick={() => setProduction(null)}>Cancel</Button><Button loading={run.loading} onClick={async () => { await act('production', { status: production.status, progressPct: production.progress }); setProduction(null); }}>Save</Button></>}>

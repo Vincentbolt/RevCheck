@@ -27,6 +27,8 @@ public class PurchaseOrder extends TenantEntity {
     private UUID parentOrderId;
     @Column(name = "quotation_id")
     private UUID quotationId;
+    @Column(name = "agreed_version")
+    private Integer agreedVersion;
     @Column(nullable = false)
     private String status = "RECEIVED"; // RECEIVED, UNDER_VERIFICATION, VERIFIED, APPROVED, REJECTED, IN_PRODUCTION, COMPLETED, CANCELLED
     @Column(nullable = false)

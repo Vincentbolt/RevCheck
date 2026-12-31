@@ -1,3 +1,4 @@
+import TallyUpload from "./TallyUpload";
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -40,7 +41,7 @@ export default function Invoices() {
 
   return (
     <div>
-      <PageHeader title="Invoice Reconciliation" subtitle="Invoices checked against approved orders and approved additional work, so nothing agreed is left unbilled." actions={canWrite ? <Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> Invoice from order</Button> : undefined} />
+      <PageHeader title="Invoice Reconciliation" subtitle="Compare invoice lines with orders and review missing approved charges." actions={canWrite ? <><TallyUpload /><Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" /> Invoice from order</Button></> : undefined} />
       <FilterBar><SearchInput value={list.q} onChange={(v) => { list.setQ(v); list.setPage(1); }} placeholder="Search invoice number…" /><select className="input w-auto" value={list.status} onChange={(e) => list.setStatus(e.target.value)} aria-label="Status"><option value="">All statuses</option>{['ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</select><span className="ml-auto self-center text-[12px] text-slate-500">{list.meta?.total ?? 0} invoices</span></FilterBar>
       <DataTable columns={columns} rows={list.rows} meta={list.meta} loading={list.loading} error={list.error} onPage={list.setPage} onRowClick={(i) => navigate(`/invoices/${i.id}`)} emptyTitle="No invoices yet" emptyDescription="Create an invoice from an approved order to reconcile it automatically." />
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Create invoice from order" size="sm" footer={<><Button variant="secondary" onClick={() => setCreateOpen(false)}>Cancel</Button><Button loading={create.loading} disabled={!orderId} onClick={async () => { const inv = await create.run(orderId); if (inv?.id) { setCreateOpen(false); navigate(`/invoices/${inv.id}`); } }}>Create & reconcile</Button></>}>

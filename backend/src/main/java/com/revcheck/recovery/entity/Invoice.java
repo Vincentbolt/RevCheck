@@ -19,6 +19,8 @@ public class Invoice extends TenantEntity {
     @Column(name = "purchase_order_id")
     private UUID purchaseOrderId;
     private String number;
+    @Column(name = "import_source")
+    private String importSource;
     @Column(nullable = false)
     private String status = "ISSUED"; // DRAFT, ISSUED, PARTIALLY_PAID, PAID, OVERDUE, CANCELLED
     @Column(nullable = false)

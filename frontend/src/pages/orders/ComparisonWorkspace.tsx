@@ -14,7 +14,7 @@ import { DiscrepancyDrawer, type Discrepancy } from '../verification/Discrepanci
 
 interface OrderHeader {
   id: string; number: string; revisionLabel?: string | null; status: string; verificationStatus?: string | null; riskLevel?: string | null; currency: string;
-  quotationId?: string | null; customerId: string; total: number | string; paymentTermsDays?: number | null; deliveryDays?: number | null; deliveryDate?: string | null;
+  agreedVersion?: number; quotationId?: string | null; customerId: string; total: number | string; paymentTermsDays?: number | null; deliveryDays?: number | null; deliveryDate?: string | null;
   deliveryLocation?: string | null; incoterms?: string | null; freightResponsibility?: string | null; packagingInstructions?: string | null;
 }
 interface Line {
@@ -60,12 +60,13 @@ export default function ComparisonWorkspace() {
   const verification = useQuery({ queryKey: ['/orders', id, 'verification'], queryFn: () => api.get<Verification>(`/orders/${id}/verification`), enabled: Boolean(id) });
   const profitability = useQuery({ queryKey: ['/orders', id, 'profitability'], queryFn: () => api.get<Snapshot[]>(`/orders/${id}/profitability`), enabled: Boolean(id) });
   const quotationId = detail.data?.data.order.quotationId;
-  const quotation = useQuery({ queryKey: ['/quotations', quotationId], queryFn: () => api.get<QuotationDetail>(`/quotations/${quotationId}`), enabled: Boolean(quotationId) });
+  const version = detail.data?.data.order.agreedVersion;
+  const quotation = useQuery({ queryKey: ['/quotations', quotationId, version], queryFn: () => api.get<QuotationDetail>(`/quotations/${quotationId}/versions/${version}`), enabled: Boolean(quotationId && version) });
 
   const verify = useAction(() => api.post<{ session: Session; discrepancies: Discrepancy[] }>(`/orders/${id}/verify`), {
     success: (r) => (r.discrepancies.length
       ? `Verification complete — ${r.discrepancies.length} finding${r.discrepancies.length === 1 ? '' : 's'}, ${r.session.criticalCount} critical`
-      : 'Verification complete — the order matches the quotation'),
+      : 'Verification complete — no discrepancies found by the configured checks'),
     invalidate: ['/orders', '/discrepancies', '/dashboard'],
   });
 
@@ -200,7 +201,7 @@ export default function ComparisonWorkspace() {
         actions={(
           <>
             <Link to={`/orders/${o.id}`}><Button variant="secondary">Order details</Button></Link>
-            {canWrite && <Button loading={verify.loading} disabled={!o.quotationId} onClick={() => void verify.run(undefined as never)} title={!o.quotationId ? 'Link the order to a quotation first' : 'Compare every quoted line and header term against the received order'}><Play className="h-4 w-4" /> Run verification</Button>}
+            {canWrite && <Button loading={verify.loading} disabled={!o.agreedVersion} onClick={() => void verify.run(undefined as never)} title={!o.agreedVersion ? 'Link the order to a quotation first' : 'Compare every quoted line and header term against the received order'}><Play className="h-4 w-4" /> Run verification</Button>}
           </>
         )}
       />
@@ -224,8 +225,8 @@ export default function ComparisonWorkspace() {
         actions={differing ? <Badge className="bg-rose-500/10 text-rose-300 ring-rose-400/25"><AlertTriangle className="h-3 w-3" /> {differing} differ</Badge> : <Badge className="bg-emerald-500/10 text-emerald-300 ring-emerald-400/25"><Check className="h-3 w-3" /> All terms agree</Badge>}
         flush
       >
-        {!o.quotationId || quotation.error ? (
-          <div className="px-6 py-4"><EmptyState title="No quotation linked to this order" description="Verification compares the order with its linked quotation. Link one on the order page, then run a verification." action={<Link to={`/orders/${o.id}`}><Button variant="secondary">Open order</Button></Link>} /></div>
+        {!o.agreedVersion || quotation.error ? (
+          <div className="px-6 py-4"><EmptyState title="Confirm the accepted quotation version on the order" description="Verification compares the order with its linked quotation. Link one on the order page, then run a verification." action={<Link to={`/orders/${o.id}`}><Button variant="secondary">Open order</Button></Link>} /></div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-white/[0.04] text-[13px]">
@@ -277,7 +278,7 @@ export default function ComparisonWorkspace() {
           </Tabs>
           {comparison.error ? <div className="p-1"><ErrorState message={comparison.error.message} onRetry={() => void comparison.refetch()} /></div>
             : !rows.length ? (
-              <div className="px-6 py-2"><EmptyState title={o.quotationId ? 'No lines to compare yet' : 'Link a quotation to compare lines'} description={o.quotationId ? 'Run a verification to match the order lines against the quotation.' : 'Verification needs the order to be linked to its quotation.'} action={canWrite && o.quotationId ? <Button loading={verify.loading} onClick={() => void verify.run(undefined as never)}><Play className="h-4 w-4" /> Run verification</Button> : undefined} /></div>
+              <div className="px-6 py-2"><EmptyState title={o.agreedVersion ? 'No lines to compare yet' : 'Link a quotation to compare lines'} description={o.agreedVersion ? 'Run a verification to match the order lines against the quotation.' : 'Verification needs the order to be linked to its quotation.'} action={canWrite && o.agreedVersion ? <Button loading={verify.loading} onClick={() => void verify.run(undefined as never)}><Play className="h-4 w-4" /> Run verification</Button> : undefined} /></div>
             ) : (
               <DataTable
                 columns={lineColumns}
@@ -301,7 +302,7 @@ export default function ComparisonWorkspace() {
           flush
         >
           {!current ? (
-            <EmptyState title="No profitability snapshot yet" description="Running a verification calculates the quoted and current margin for this order." action={canWrite && o.quotationId ? <Button loading={verify.loading} onClick={() => void verify.run(undefined as never)}><Play className="h-4 w-4" /> Run verification</Button> : undefined} />
+            <EmptyState title="No profitability snapshot yet" description="Running a verification calculates the quoted and current margin for this order." action={canWrite && o.agreedVersion ? <Button loading={verify.loading} onClick={() => void verify.run(undefined as never)}><Play className="h-4 w-4" /> Run verification</Button> : undefined} />
           ) : (
             <>
               <div className="overflow-x-auto">

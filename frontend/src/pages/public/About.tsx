@@ -5,11 +5,11 @@ import { Reveal } from '../../components/motion';
 
 const PRINCIPLES: [LucideIcon, string, string][] = [
   [FileSearch, 'Explainability', 'Every extracted value carries its source document, page and confidence. Every finding shows the expected value, the received value and the evidence. If the system cannot show why, it should not say so.'],
-  [ClipboardCheck, 'Humans approve', 'AI extracts and explains; it never approves, decides or signs. Approvals route to people with a service level and escalation, and the customer\'s decision is recorded by a person.'],
+  [ClipboardCheck, 'Humans approve', 'Optional AI assists with extraction and explanations. It never approves, decides or signs. Approvals route to people with a service level and escalation, and the customer\'s decision is recorded by a person.'],
   [Wallet, 'Deterministic money', 'Exposure, margin deterioration and recoverable charges are computed by code in exact decimal arithmetic. A language model is never asked for a number that will be billed.'],
   [Database, 'Tenant isolation', 'Every record belongs to an organisation, and access is scoped in the data layer: an identifier from another organisation resolves to not found, not to a permission prompt.'],
   [Coins, 'Verified ROI only', 'A benefit appears on the ROI dashboard only after a finance user verifies it. Until then it is pending verification — savings are counted when they are confirmed, not when they are detected.'],
-  [MailX, 'No autonomous external communication', 'RevCheck never emails, messages or calls your customers on its own. Outbound mail is limited to account messages to your own users; customer conversations stay with your team.'],
+  [MailX, 'No autonomous external communication', 'RevCheck never emails, messages or calls your customers on its own. Account notifications and sales enquiries can reach your team by email.'],
 ];
 
 export default function About() {

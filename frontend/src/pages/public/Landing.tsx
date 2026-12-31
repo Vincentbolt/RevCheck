@@ -11,15 +11,15 @@ import '../../styles/home.css';
 
 const INDUSTRIES = ['Precision manufacturing', 'Metal fabrication', 'Industrial machinery', 'Electrical components', 'Automotive components', 'Industrial distribution', 'Electronics', 'Packaging', 'Textiles', 'Furniture'];
 const STEPS = [
-  { title: 'Upload what the customer sent', desc: 'Purchase orders, revisions, emails and drawings. RevCheck extracts the commercial and technical data with source references and confidence.', log: ['PO-ASH-2026107 · 4 lines · confidence 96%', 'Linked to quotation QT-2026-000042', 'Revision R1 received on 20 Jan'] },
-  { title: 'See exactly what changed', desc: 'Deterministic rules compare the order against the approved quotation. Every finding shows the expected value, the received value and the evidence.', log: ['CRITICAL · unit price 150.00 → 135.00', 'HIGH · delivery 45 → 30 days', 'HIGH · payment 30 → 90 days'] },
+  { title: 'Upload what the customer sent', desc: 'Review extracted order fields against the source. Rules run by default. AI is optional and drawing geometry requires engineering review.', log: ['PO-ASH-2026107 · 4 lines · review required', 'Linked to quotation QT-2026-000042', 'Revision R1 received on 20 Jan'] },
+  { title: 'See exactly what changed', desc: 'Deterministic rules compare the order against the customer-accepted quotation. Every finding shows the expected value, the received value and the evidence.', log: ['CRITICAL · unit price 150.00 → 135.00', 'HIGH · delivery 45 → 30 days', 'HIGH · payment 30 → 90 days'] },
   { title: 'Protect the margin', desc: 'Financial exposure is calculated, not guessed. Changes become costed requests, approvals route to the right team, and invoices are reconciled against what was approved.', log: ['Potential price gap ₹7,500', 'Extra work approved ₹12,000', 'Extra work linked to invoice'] },
 ];
 const FEATURES: [LucideIcon, string, string][] = [
-  [FileSearch, 'Multi-document intelligence', 'Quotations, POs, revisions, emails and drawings compared as one set.'],
+  [FileSearch, 'Multi-document intelligence', 'Check quoted terms against order fields and review supporting documents.'],
   [Wallet, 'Financial impact engine', 'Exposure, margin deterioration and recoverable charges in exact decimal arithmetic.'],
   [GitPullRequestArrow, 'Post-order change control', 'Detect, cost, approve and track every customer change to the invoice.'],
-  [Receipt, 'Unbilled work detection', 'Approved work that never reached the invoice is flagged automatically.'],
+  [Receipt, 'Unbilled work detection', 'Reconcile recorded invoices or mapped Tally CSVs against approved changes.'],
   [Bot, 'Extraction review', 'Review extracted fields alongside the source and correct them before creating an order.'],
   [ShieldCheck, 'Organization workspaces', 'Switch between organizations and assign access by role.'],
   [ScrollText, 'Activity history', 'Review decisions, approval events and field corrections.'],
@@ -44,7 +44,7 @@ export default function Landing() {
         <div className="lp-wrap">
           <Link to="/demo" className="rc-kicker"><span /> Manufacturing order verification <ArrowRight size={14}/></Link>
           <Headline />
-          <p>Compare each purchase order with the approved quote. Catch price gaps, track revisions and bill for extra work.</p>
+          <p>Compare each purchase order with the customer-accepted quote. Catch price gaps, track revisions and bill for extra work.</p>
           <div className="rc-actions">
             <Link to="/register" className="lp-btn">Start for free <ArrowRight size={16}/></Link>
             <Link to="/demo" className="lp-btn lp-ghost">View demo <ClipboardList size={16}/></Link>

@@ -26,6 +26,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PurchaseOrderController {
     private final PurchaseOrderService service;
+    private final com.revcheck.quotation.AgreedQuote agreed;
+
+    @GetMapping("/accepted-quotes")
+    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
+    public ApiResponse<List<com.revcheck.quotation.AgreedQuote.Option>> options(@RequestParam UUID customerId) {
+        return ApiResponse.ok(agreed.options(customerId));
+    }
     private final PurchaseOrderRepository orders;
     private final DocumentRepository documents;
     private final com.revcheck.documents.ExtractionJobRepository jobs;
@@ -64,7 +71,7 @@ public class PurchaseOrderController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
-    public ApiResponse<PurchaseOrder> create(@Valid @RequestBody PurchaseOrderService.OrderInput input) { return ApiResponse.ok(service.create(input)); }
+    public ApiResponse<PurchaseOrder> create(@Valid @RequestBody PurchaseOrderService.OrderInput input, @RequestParam(required=false) Integer version) { return ApiResponse.ok(service.create(input, version)); }
 
     /** Creates an order from an uploaded document's latest extraction (the "Upload PO → analyse" flow). */
     private final com.revcheck.customer.CustomerRepository customers;
@@ -132,8 +139,8 @@ public class PurchaseOrderController {
         String label = ex.revisionLabel() == null ? service.nextRevisionLabel(original) : ex.revisionLabel().toUpperCase();
         List<PurchaseOrderService.LineInput> lines = new java.util.ArrayList<>();
         for (ExtractedDocument.Line l : ex.lines()) lines.add(new PurchaseOrderService.LineInput(null, l.description(), l.partNumber(), l.customerPartNumber(), l.materialGrade(), l.drawingNumber(), l.drawingRevision(), l.tolerances(), l.finish(), l.quantity(), l.unit(), l.unitPrice(), l.discountPct(), null, null, null, null, null, null, null, null));
-        PurchaseOrderService.OrderInput input = new PurchaseOrderService.OrderInput(original.getCustomerId(), original.getNumber(), label, ex.currency(), ex.orderDate(), ex.paymentTermsDays(), ex.deliveryDate(), ex.deliveryDays(), ex.deliveryLocation(), ex.incoterms(), ex.freightResponsibility(), ex.packagingInstructions(), null, body.get("notes") == null ? original.getNotes() : body.get("notes").toString(), ex.discountPct(), ex.taxPct(), original.getQuotationId(), lines);
-        PurchaseOrder rev = service.create(input);
+        PurchaseOrderService.OrderInput input = new PurchaseOrderService.OrderInput(original.getCustomerId(), original.getNumber(), label, ex.currency(), ex.orderDate(), ex.paymentTermsDays(), ex.deliveryDate(), ex.deliveryDays(), ex.deliveryLocation(), ex.incoterms(), ex.freightResponsibility(), ex.packagingInstructions(), null, body.get("notes") == null ? original.getNotes() : body.get("notes").toString(), ex.discountPct(), ex.taxPct(), original.getAgreedVersion() == null ? null : original.getQuotationId(), lines);
+        PurchaseOrder rev = service.create(input, original.getAgreedVersion());
         rev.setParentOrderId(id);
         rev.setSourceDocumentId(documentId);
         orders.save(rev);
@@ -158,7 +165,7 @@ public class PurchaseOrderController {
 
     @PostMapping("/{id}/link-quotation")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
-    public ApiResponse<PurchaseOrder> link(@PathVariable UUID id, @RequestBody Map<String, UUID> body) { return ApiResponse.ok(service.linkQuotation(id, body.get("quotationId"))); }
+    public ApiResponse<PurchaseOrder> link(@PathVariable UUID id, @RequestBody Map<String, UUID> body, @RequestParam(required=false) Integer version) { return ApiResponse.ok(service.linkQuotation(id, body.get("quotationId"), version)); }
 
     @PostMapping("/{id}/submit")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")

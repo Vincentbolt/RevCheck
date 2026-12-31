@@ -8,7 +8,7 @@ import { useAction } from '../../hooks/useAction';
 import { useAuth } from '../../stores/auth';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, humanize } from '../../lib/format';
 
-interface Invoice { id: string; number: string; status: string; currency: string; subtotal: number; taxAmount: number; total: number; paidAmount: number; issuedAt?: string; dueDate?: string; purchaseOrderId?: string }
+interface Invoice { importSource?: string; id: string; number: string; status: string; currency: string; subtotal: number; taxAmount: number; total: number; paidAmount: number; issuedAt?: string; dueDate?: string; purchaseOrderId?: string }
 interface Item { id: string; description: string; quantity: number; unitPrice: number; lineTotal: number; verificationStatus?: string | null; purchaseOrderLineId?: string; changeRequestId?: string | null }
 interface Payment { id: string; amount: number; currency: string; paidAt?: string; method?: string; reference?: string }
 interface Recovery { id: string; description: string; amount: number; status: string; type: string }
@@ -36,7 +36,7 @@ export default function InvoiceDetail() {
 
   return (
     <div>
-      <PageHeader title={inv.number} subtitle={`${d.customer.name} · issued ${fmtDate(inv.issuedAt)} · due ${fmtDate(inv.dueDate)}`} breadcrumb={<Link to="/invoices" className="inline-flex items-center gap-1 text-slate-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Invoice reconciliation</Link>}
+      <PageHeader title={inv.number} subtitle={`${d.customer.name} ${inv.importSource === "TALLY_CSV" ? "· Tally CSV " : ""}· issued ${fmtDate(inv.issuedAt)} · due ${fmtDate(inv.dueDate)}`} breadcrumb={<Link to="/invoices" className="inline-flex items-center gap-1 text-slate-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Invoice reconciliation</Link>}
         meta={<><StatusBadge status={inv.status} />{reconciled && missing === 0 && unexpected === 0 && <span className="inline-flex items-center gap-1 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/25"><CheckCircle2 className="h-3 w-3" /> Reconciled</span>}{(missing > 0 || unexpected > 0) && <span className="inline-flex items-center gap-1 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300 ring-1 ring-rose-400/30"><AlertTriangle className="h-3 w-3" /> Differences found</span>}</>}
         actions={<>{canWrite && <Button variant="secondary" loading={act.loading} onClick={() => act.run({ path: 'reconcile' })}><RefreshCw className="h-4 w-4" /> Reconcile now</Button>}{canWrite && balance > 0 && <Button onClick={() => { setPayment({ ...payment, amount: String(balance) }); setPay(true); }}><PlusCircle className="h-4 w-4" /> Record payment</Button>}</>}
       />

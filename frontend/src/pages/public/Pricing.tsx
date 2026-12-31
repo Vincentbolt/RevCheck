@@ -41,7 +41,7 @@ const SUPPORT_BY_PLAN: Record<Code, string> = { FREE: 'Email support', STARTER: 
 
 const FAQ = [
   ['How do I start, and what does the free evaluation include?',
-    'Every new organisation starts on the Free evaluation plan when you sign up: 20 evaluation orders in total, with document upload and AI extraction, quote-to-PO verification and financial exposure calculation. No payment details are needed to begin.'],
+    'Every new organisation starts on the Free evaluation plan when you sign up: 20 evaluation orders in total, with document upload and rules-based extraction (AI optional), quote-to-PO verification and financial exposure calculation. No payment details are needed to begin.'],
   ['What counts as an order?',
     'Each purchase order you bring into RevCheck for analysis counts as one order. Paid plans include their order volume per calendar month; the Free evaluation counts its 20 orders in total rather than per month.'],
   ['What happens when I reach my plan\'s order volume?',

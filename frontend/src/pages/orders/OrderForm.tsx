@@ -10,7 +10,7 @@ import { fmtMoney, fmtNum } from '../../lib/format';
 
 interface Product { id: string; code: string; name: string; unit: string; standardCost?: number; labourCost?: number; machineCost?: number; toolingCost?: number; packagingCost?: number; subcontractCost?: number; overheadPct?: number }
 interface Customer { id: string; name: string; code: string; currency?: string; paymentTermsDays?: number }
-interface QuotationOption { id: string; number: string; status: string; customerId: string; currentVersion: number }
+interface QuotationOption { id: string; number: string; currency: string; customerId: string; version: number }
 interface LineInput { productId?: string; description: string; partNumber?: string; customerPartNumber?: string; materialGrade?: string; drawingNumber?: string; drawingRevision?: string; tolerances?: string; finish?: string; processNotes?: string; quantity: string; unit: string; unitPrice: string; discountPct: string; unitCost?: string }
 interface OrderInput { customerId: string; number: string; revisionLabel?: string; currency: string; orderDate: string; paymentTermsDays: string; deliveryDate?: string; deliveryDays?: string; deliveryLocation?: string; incoterms?: string; freightResponsibility?: string; packagingInstructions?: string; requiresPartialShipment: boolean; notes?: string; discountPct: string; taxPct: string; quotationId?: string; lines: LineInput[] }
 
@@ -30,7 +30,7 @@ export default function OrderForm() {
 
   const customers = useQuery({ queryKey: ['customers', 'options'], queryFn: () => api.get<Customer[]>('/customers', { pageSize: 100 }) });
   const products = useQuery({ queryKey: ['products', 'options'], queryFn: () => api.get<Product[]>('/products', { pageSize: 100 }) });
-  const quotations = useQuery({ queryKey: ['quotations', 'options'], queryFn: () => api.get<QuotationOption[]>('/quotations', { pageSize: 100, status: 'CUSTOMER_ACCEPTED' }), enabled: !editing });
+  const quotations = useQuery({ queryKey: ['accepted-quotes', form.customerId], queryFn: () => api.get<QuotationOption[]>('/orders/accepted-quotes', { customerId: form.customerId }), enabled: !!form.customerId });
   const existing = useQuery({ queryKey: ['order', id], queryFn: () => api.get<{ order: Record<string, unknown>; lines: Array<Record<string, unknown>> }>(`/orders/${id}`), enabled: editing });
 
   useEffect(() => {
@@ -38,7 +38,7 @@ export default function OrderForm() {
     const o = existing.data.data.order as Record<string, unknown>;
     const l = existing.data.data.lines as Array<Record<string, unknown>>;
     const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
-    setForm({ customerId: str(o.customerId), number: str(o.number), revisionLabel: str(o.revisionLabel), currency: str(o.currency) || currencyDefault, orderDate: str(o.orderDate) || today, paymentTermsDays: str(o.paymentTermsDays ?? '30'), deliveryDate: str(o.deliveryDate), deliveryDays: str(o.deliveryDays ?? ''), deliveryLocation: str(o.deliveryLocation), incoterms: str(o.incoterms), freightResponsibility: str(o.freightResponsibility), packagingInstructions: str(o.packagingInstructions), requiresPartialShipment: Boolean(o.requiresPartialShipment), notes: str(o.notes), discountPct: str(o.discountPct ?? '0'), taxPct: str(o.taxPct ?? '18'), quotationId: str(o.quotationId) });
+    setForm({ customerId: str(o.customerId), number: str(o.number), revisionLabel: str(o.revisionLabel), currency: str(o.currency) || currencyDefault, orderDate: str(o.orderDate) || today, paymentTermsDays: str(o.paymentTermsDays ?? '30'), deliveryDate: str(o.deliveryDate), deliveryDays: str(o.deliveryDays ?? ''), deliveryLocation: str(o.deliveryLocation), incoterms: str(o.incoterms), freightResponsibility: str(o.freightResponsibility), packagingInstructions: str(o.packagingInstructions), requiresPartialShipment: Boolean(o.requiresPartialShipment), notes: str(o.notes), discountPct: str(o.discountPct ?? '0'), taxPct: str(o.taxPct ?? '18'), quotationId: o.agreedVersion ? str(o.quotationId) + '/' + str(o.agreedVersion) : '' });
     setLines(l.length ? l.map((x) => ({ productId: str(x.productId) || undefined, description: str(x.description), partNumber: str(x.partNumber), customerPartNumber: str(x.customerPartNumber), materialGrade: str(x.materialGrade), drawingNumber: str(x.drawingNumber), drawingRevision: str(x.drawingRevision), tolerances: str(x.tolerances), finish: str(x.finish), processNotes: str(x.processNotes), quantity: str(x.quantity), unit: str(x.unit) || 'PCS', unitPrice: str(x.unitPrice), discountPct: str(x.discountPct ?? '0') })) : [emptyLine()]);
   }, [existing.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -73,11 +73,11 @@ export default function OrderForm() {
     deliveryDays: (num(form.deliveryDays) ?? undefined) as string | undefined,
     discountPct: form.discountPct || '0',
     taxPct: form.taxPct || '0',
-    quotationId: form.quotationId || undefined,
+    quotationId: form.quotationId?.split("/")[0] || undefined,
     lines: lines.map((l) => ({ ...l, quantity: l.quantity || '0', unitPrice: l.unitPrice || '0', discountPct: l.discountPct || '0', productId: l.productId || undefined })),
   });
 
-  const save = useAction(async (input: OrderInput) => (editing ? api.put(`/orders/${id}`, input) : api.post('/orders', input)), {
+  const save = useAction(async (input: OrderInput) => (editing ? api.put(`/orders/${id}`, input) : api.post('/orders' + (input.quotationId ? '?version=' + form.quotationId?.split('/')[1] : ''), input)), {
     success: editing ? 'Order updated' : 'Purchase order created', invalidate: ['orders'],
     onError: () => undefined,
   });
@@ -107,7 +107,7 @@ export default function OrderForm() {
             <h3 className="mb-4 text-[16.5px] font-semibold tracking-[-0.01em] text-slate-100">Order header</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Field label="Customer" required error={errors.customerId}>
-                <Select value={form.customerId} onChange={(e) => { const c = customers.data?.data?.find((x) => x.id === e.target.value); set('customerId', e.target.value); if (c?.paymentTermsDays) set('paymentTermsDays', String(c.paymentTermsDays)); if (c?.currency) set('currency', c.currency); }}>
+                <Select value={form.customerId} onChange={(e) => { const c = customers.data?.data?.find((x) => x.id === e.target.value); set('customerId', e.target.value); set('quotationId', ''); if (c?.paymentTermsDays) set('paymentTermsDays', String(c.paymentTermsDays)); if (c?.currency) set('currency', c.currency); }}>
                   <option value="">Select customer…</option>
                   {(customers.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
                 </Select>
@@ -127,10 +127,10 @@ export default function OrderForm() {
             </div>
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
               <Field label="Packaging instructions"><Input value={form.packagingInstructions} onChange={(e) => set('packagingInstructions', e.target.value)} /></Field>
-              <Field label="Link approved quotation" hint="Verification compares against the latest accepted version">
+              <Field label="Link accepted quotation" hint="Select the version agreed with the customer">
                 <Select value={form.quotationId} onChange={(e) => set('quotationId', e.target.value)} disabled={editing}>
                   <option value="">No quotation linked</option>
-                  {(quotations.data?.data ?? []).filter((q) => !form.customerId || q.customerId === form.customerId).map((q) => <option key={q.id} value={q.id}>{q.number} · v{q.currentVersion}</option>)}
+                  {(quotations.data?.data ?? []).filter((q) => !form.customerId || q.customerId === form.customerId).map((q) => <option key={q.id + '/' + q.version} value={q.id + '/' + q.version}>{q.number} · v{q.version} · {q.currency}</option>)}
                 </Select>
               </Field>
               <Field label="Notes"><Textarea className="min-h-[38px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} /></Field>

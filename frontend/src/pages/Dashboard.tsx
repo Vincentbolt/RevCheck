@@ -16,8 +16,8 @@ import { fmtCompact, fmtMoney, fmtNum, fmtPct, humanize, severityDot } from '../
 interface Roi { verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
 interface Kpis {
   ordersAnalysed: number; totalOrderValue: number; ordersAwaitingVerification: number; ordersApproved: number; ordersWithCritical: number; financialExposure: number;
-  pendingCommercialChanges: number; unbilledAdditionalWork: number; verifiedRevenueRecovered: number; verifiedProfitProtected: number; averageOrderMarginPct: number;
-  averageVerificationMinutes: number; pendingApprovals: number; aiSuccessRatePct: number; subscriptionRoi: Roi;
+  pendingCommercialChanges: number; unbilledAdditionalWork: number | null; unbilledByCurrency: Array<{currency: string; amount: number; cost: number; contribution: number}>; verifiedRevenueRecovered: number; verifiedProfitProtected: number; averageOrderMarginPct: number;
+  averageVerificationMinutes: number; pendingApprovals: number; aiSuccessRatePct: number; extractionOutcomes: {succeeded: number; finished: number}; subscriptionRoi: Roi;
 }
 interface DashboardData {
   kpis: Kpis;
@@ -71,7 +71,9 @@ export default function Dashboard() {
           <div className="desk-metrics mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Orders received" value={fmtNum(k!.ordersAnalysed)} sub={`${fmtMoney(k!.totalOrderValue, currency)} total order value`} icon={<ClipboardList className="h-4 w-4" />} onClick={() => navigate('/orders')} />
             <StatCard label="Financial exposure" value={fmtMoney(k!.financialExposure, currency)} sub="Open findings across orders" tone={k!.financialExposure > 0 ? 'danger' : 'success'} icon={<AlertTriangle className="h-4 w-4" />} onClick={() => navigate('/discrepancies?status=OPEN')} />
-            <StatCard label="Unbilled additional work" value={fmtMoney(k!.unbilledAdditionalWork, currency)} sub="Approved changes not yet invoiced" tone="warning" icon={<Receipt className="h-4 w-4" />} onClick={() => navigate('/recovery')} />
+            <StatCard label="Approved awaiting billing"
+              value={k!.unbilledByCurrency.length > 1 ? 'Multiple currencies' : fmtMoney(k!.unbilledAdditionalWork ?? 0, k!.unbilledByCurrency[0]?.currency ?? currency)}
+              sub={k!.unbilledByCurrency.length === 1 ? k!.unbilledByCurrency.map(r => 'Cost ' + fmtMoney(r.cost, r.currency) + ' · Contribution ' + fmtMoney(r.contribution, r.currency)).join('') : k!.unbilledByCurrency.length ? 'See More analysis by currency' : 'No unbilled approved charges'} tone="warning" icon={<Receipt className="h-4 w-4" />} onClick={() => navigate('/recovery')} />
             <StatCard label="Verified revenue recovered" value={fmtMoney(k!.verifiedRevenueRecovered, currency)} sub={`${fmtNum(k!.subscriptionRoi.hoursSaved)} hours saved`} tone="success" icon={<Wallet className="h-4 w-4" />} onClick={() => navigate('/recovery?tab=roi')} />
           </div>
 
@@ -151,12 +153,16 @@ export default function Dashboard() {
 
           <details className="desk-more mt-5" onToggle={e=>setExpanded(e.currentTarget.open)}>
             <summary className="cursor-pointer border border-white/15 p-4 text-sm font-semibold hover:bg-white/5">More analysis · Margins, workload, deliveries and activity</summary>
+            {k!.unbilledByCurrency.map(r => <div key={r.currency} className="border border-white/15 p-4 text-sm">
+              <strong>Unbilled changes · {r.currency}</strong>
+              <p>Approved selling price {fmtMoney(r.amount, r.currency)} · Additional cost {fmtMoney(r.cost, r.currency)} · Incremental contribution {fmtMoney(r.contribution, r.currency)} · Awaiting billing {fmtMoney(r.amount, r.currency)}</p>
+            </div>)}
             {expanded && <>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Average order margin" value={fmtPct(k!.averageOrderMarginPct)} sub={`${k!.ordersWithCritical} orders with critical findings`} tone={k!.ordersWithCritical > 0 ? 'warning' : 'default'} icon={<Wallet className="h-4 w-4" />} onClick={() => navigate('/risk')} />
             <StatCard label="Verified profit protected" value={fmtMoney(k!.verifiedProfitProtected, currency)} sub="Finance-verified · never auto-counted" tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={() => navigate('/recovery?tab=roi')} />
             <StatCard label="Approvals pending" value={fmtNum(k!.pendingApprovals)} sub={`${k!.pendingCommercialChanges} commercial changes open`} icon={<CheckSquare className="h-4 w-4" />} onClick={() => navigate('/approvals')} />
-            <StatCard label="Extraction jobs completed" value={fmtPct(k!.aiSuccessRatePct)} sub={`${fmtNum(k!.averageVerificationMinutes, 2)} min average verification`} tone="info" icon={<Bot className="h-4 w-4" />} onClick={() => navigate('/documents')} />
+            <StatCard label="Extraction jobs succeeded" value={k!.extractionOutcomes.succeeded + ' / ' + k!.extractionOutcomes.finished} sub="Finished jobs only · Accuracy requires field review" tone="info" icon={<Bot className="h-4 w-4" />} onClick={() => navigate('/documents')} />
             </div>
           <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
             <SectionCard title="Expected vs current margin" subtitle="Quoted margin against the margin after accepted changes">

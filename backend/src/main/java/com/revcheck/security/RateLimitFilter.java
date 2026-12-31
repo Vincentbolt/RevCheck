@@ -27,6 +27,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private static final Map<String, Bucket> BUCKETS = new ConcurrentHashMap<>();
     private static final Map<String, Window> RULES = Map.of(
+            "sales", new Window(600, 5),
             "auth", new Window(60, 20),
             "upload", new Window(60, 60),
             "default", new Window(60, 600)
@@ -42,7 +43,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        String bucket = path.startsWith("/api/v1/auth/") ? "auth" : path.contains("/documents") && "POST".equals(request.getMethod()) ? "upload" : "default";
+        String bucket = path.startsWith("/api/v1/public/sales-requests") ? "sales" : path.startsWith("/api/v1/auth/") ? "auth" : path.contains("/documents") && "POST".equals(request.getMethod()) ? "upload" : "default";
         Window rule = RULES.get(bucket);
         String key = bucket + ":" + clientIp(request);
         if (!BUCKETS.compute(key, (k, b) -> b == null || b.expired(rule) ? new Bucket(rule) : b).tryAcquire()) {

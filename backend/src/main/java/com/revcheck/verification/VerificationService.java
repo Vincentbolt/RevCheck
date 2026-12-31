@@ -20,7 +20,7 @@ import com.revcheck.product.ProductRepository;
 import com.revcheck.product.entity.Material;
 import com.revcheck.product.entity.Product;
 import com.revcheck.quotation.QuotationLineRepository;
-import com.revcheck.quotation.QuotationVersionRepository;
+import com.revcheck.quotation.AgreedQuote;
 import com.revcheck.quotation.entity.QuotationVersion;
 import com.revcheck.quotation.entity.QuotationLine;
 import com.revcheck.security.Role;
@@ -39,7 +39,7 @@ public class VerificationService {
     private final PurchaseOrderRepository orders;
     private final PurchaseOrderLineRepository poLines;
     private final OrderLineCostRepository costs;
-    private final QuotationVersionRepository quotationVersions;
+    private final AgreedQuote agreed;
     private final QuotationLineRepository quotationLines;
     private final VerificationSessionRepository sessions;
     private final DiscrepancyRepository discrepancies;
@@ -59,7 +59,7 @@ public class VerificationService {
     public record Result(VerificationSession session, List<Discrepancy> discrepancies, ProfitabilitySnapshot snapshot, List<ComparisonRow> comparison) {}
     public record ComparisonRow(QuotationLine quoted, PurchaseOrderLine received, String matchStatus, BigDecimal similarity) {}
 
-    /** Runs a full verification of the order against its linked quotation (or the latest quotation for the customer). */
+    /** Runs a full verification of the order against its pinned customer-accepted version. */
     @Transactional
     public Result verify(UUID purchaseOrderId) {
         PurchaseOrder po = orders.findById(purchaseOrderId).orElseThrow(() -> ApiException.notFound("Purchase order"));
@@ -67,8 +67,7 @@ public class VerificationService {
         if (po.getQuotationId() == null) {
             throw ApiException.badRequest("Link the order to a quotation before verification (or create a quotation for this customer).");
         }
-        QuotationVersion qv = quotationVersions.findTopByQuotationIdOrderByVersionDesc(po.getQuotationId())
-                .orElseThrow(() -> ApiException.badRequest("The linked quotation has no versions."));
+        QuotationVersion qv = agreed.pinned(po);
         List<QuotationLine> ql = quotationLines.findByQuotationVersionIdOrderBySortOrderAsc(qv.getId());
         List<PurchaseOrderLine> pl = poLines.findByPurchaseOrderIdOrderBySortOrderAsc(po.getId());
         Map<UUID, OrderLineCost> cm = new HashMap<>();
@@ -186,7 +185,7 @@ public class VerificationService {
             poLines.save(l);
         }
         for (QuotationLine l : ql) if (matches.stream().noneMatch(m -> m.left().getId().equals(l.getId()))) rows.add(new ComparisonRow(l, null, "MISSING", null));
-        for (PurchaseOrderLine l : pl) if (!matchedPo.contains(l.getId())) { rows.add(new ComparisonRow(null, l, "EXTRA", null)); l.setMatchStatus("EXTRA"); poLines.save(l); }
+        for (PurchaseOrderLine l : pl) if (!matchedPo.contains(l.getId())) { rows.add(new ComparisonRow(null, l, "EXTRA", null)); l.setQuotationLineId(null); l.setMatchConfidence(null); l.setMatchStatus("EXTRA"); poLines.save(l); }
 
         audit.log("ORDER_VERIFIED", "PurchaseOrder", po.getId(), po.getNumber(), null, null);
         if (critical > 0 || !created.isEmpty()) {
@@ -218,8 +217,8 @@ public class VerificationService {
     public List<Map<String, Object>> comparison(UUID poId) {
         PurchaseOrder po = orders.findById(poId).orElseThrow(() -> ApiException.notFound("Purchase order"));
         if (po.getQuotationId() == null) return List.of();
-        QuotationVersion qv = quotationVersions.findTopByQuotationIdOrderByVersionDesc(po.getQuotationId()).orElse(null);
-        if (qv == null) return List.of();
+        if (po.getAgreedVersion() == null) return List.of();
+        QuotationVersion qv = agreed.pinned(po);
         List<Map<String, Object>> rows = new ArrayList<>();
         Map<UUID, QuotationLine> ql = new LinkedHashMap<>();
         for (QuotationLine l : quotationLines.findByQuotationVersionIdOrderBySortOrderAsc(qv.getId())) ql.put(l.getId(), l);

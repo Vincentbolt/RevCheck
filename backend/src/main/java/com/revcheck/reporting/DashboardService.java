@@ -41,7 +41,16 @@ public class DashboardService {
 
         kpis.put("financialExposure", dec("select coalesce(sum(financial_impact),0) from discrepancies where organization_id = ? and status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED')" + " and purchase_order_id in (select id from purchase_orders where " + where + ")", prependOrg(org, a)));
         kpis.put("pendingCommercialChanges", count("select count(*) from change_requests where organization_id = ? and status in ('DETECTED','UNDER_REVIEW','COSTING_REQUIRED','PENDING_INTERNAL_APPROVAL','CUSTOMER_APPROVAL_PENDING')", org));
-        kpis.put("unbilledAdditionalWork", dec("select coalesce(sum(additional_cost),0) from change_requests where organization_id = ? and status in ('APPROVED','IMPLEMENTED') and invoice_id is null", org));
+        var pending = jdbc.queryForList("""
+                select currency, sum(approved_price) as amount, sum(additional_cost) as cost,
+                       sum(approved_price - additional_cost) as contribution
+                from change_requests where status in ('APPROVED','IMPLEMENTED')
+                  and invoice_id is null and approved_price is not null
+                  and (organization_id, purchase_order_id) in (select organization_id, id from purchase_orders where
+                """ + where + ") group by currency order by currency", a);
+        kpis.put("unbilledByCurrency", pending);
+        kpis.put("unbilledAdditionalWork", pending.isEmpty() ? BigDecimal.ZERO :
+                pending.size() == 1 ? pending.get(0).get("amount") : null);
         Map<String, Object> roi = benefits.roi(org);
         kpis.put("verifiedRevenueRecovered", roi.get("verifiedRevenueRecovered"));
         kpis.put("verifiedProfitProtected", roi.get("verifiedProfitProtected"));
@@ -51,6 +60,10 @@ public class DashboardService {
         kpis.put("pendingApprovals", count("select count(*) from approval_flows where organization_id = ? and status = 'PENDING'", org));
         BigDecimal success = dec("select case when count(*) = 0 then 0 else sum(case when success then 1 else 0 end)::numeric / count(*) * 100 end from ai_usage_records where organization_id = ?", org);
         kpis.put("aiSuccessRatePct", success.setScale(1, RoundingMode.HALF_UP));
+        kpis.put("extractionOutcomes", jdbc.queryForMap("""
+                select count(*) filter (where status='SUCCEEDED') as succeeded, count(*) as finished
+                from extraction_jobs where organization_id=? and status in ('SUCCEEDED','FAILED')
+                """, org));
         kpis.put("subscriptionRoi", roi);
 
         Map<String, Object> out = new LinkedHashMap<>();

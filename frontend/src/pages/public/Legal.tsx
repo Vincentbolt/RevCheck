@@ -14,6 +14,7 @@ const PRIVACY = [
   { id: 'data', title: 'What personal data we process', body: (
     <>
       <ul>
+        <li><b>Sales enquiries</b> include your contact details, company, country, industry, order volume and message. This installation stores these details for follow-up and can forward them to its sales inbox.</li>
         <li><b>Account data:</b> name, work email address, a hashed password, role and department, an optional multi-factor authentication secret, and session records.</li>
         <li><b>Organisation data:</b> your organisation's name, settings, rules, team membership and invitations.</li>
         <li><b>Business documents you upload:</b> purchase orders, quotations, revisions, emails, drawings, invoices and similar files, together with the values extracted from them. These documents may contain the names and contact details of your customers' and your own employees.</li>

@@ -20,7 +20,7 @@ import com.revcheck.quotation.QuotationRepository;
 import com.revcheck.quotation.entity.Quotation;
 import com.revcheck.security.UserPrincipal;
 import com.revcheck.subscription.UsageService;
-import com.revcheck.verification.LineMatcher;
+import com.revcheck.quotation.AgreedQuote;
 import com.revcheck.verification.VerificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
@@ -44,6 +44,7 @@ public class PurchaseOrderService {
     private final ProductCustomerMappingRepository mappings;
     private final PricingAgreementRepository agreements;
     private final QuotationRepository quotations;
+    private final AgreedQuote agreed;
     private final ApprovalService approvals;
     private final UsageService usage;
     private final SequenceService sequences;
@@ -64,7 +65,10 @@ public class PurchaseOrderService {
     // ───────────────────────── Create ─────────────────────────
 
     @Transactional
-    public PurchaseOrder create(OrderInput input) {
+    public PurchaseOrder create(OrderInput input) { return create(input, null); }
+
+    @Transactional
+    public PurchaseOrder create(OrderInput input, Integer version) {
         UUID org = UserPrincipal.current().organizationId();
         Customer customer = customers.findById(input.customerId()).orElseThrow(() -> ApiException.notFound("Customer"));
         String number = input.number() == null || input.number().isBlank() ? sequences.next(org, "PO") : input.number().trim();
@@ -81,7 +85,7 @@ public class PurchaseOrderService {
         po.setCurrency(input.currency() == null ? customer.getCurrency() : input.currency().toUpperCase());
         po.setCreatedBy(UserPrincipal.current().userId());
         applyHeader(po, input);
-        po.setQuotationId(input.quotationId() != null ? input.quotationId() : findBestQuotation(org, customer.getId(), input.lines()).map(Quotation::getId).orElse(null));
+        if (input.quotationId() != null) agreed.link(po, input.quotationId(), version);
         orders.save(po);
         List<PurchaseOrderLine> saved = persistLines(po, input.lines());
         recompute(po, saved);
@@ -125,17 +129,10 @@ public class PurchaseOrderService {
         po.setTaxPct(FinancialCalculator.nz(ex.taxPct()));
         po.setSourceDocumentId(sourceDocumentId);
         po.setCreatedBy(UserPrincipal.current().userId());
-        po.setQuotationId(findBestQuotation(org, customer.getId(), null).map(Quotation::getId).orElse(null));
+        if (parent != null && parent.getAgreedVersion() != null) agreed.link(po, parent.getQuotationId(), parent.getAgreedVersion());
         orders.save(po);
 
         List<ExtractedDocument.Line> exLines = ex.lines() == null ? List.of() : ex.lines();
-        // Link quoted lines to extracted lines with the deterministic matcher (customer part numbers first).
-        List<QuotationLineCandidate> quoted = new ArrayList<>();
-        if (po.getQuotationId() != null) {
-            for (var q : quotations.findById(po.getQuotationId()).map(List::of).orElse(List.of())) {
-                quoted.add(new QuotationLineCandidate(q.getId(), new LineMatcher.Candidate(q.getId().toString(), null, null, q.getNumber()), null));
-            }
-        }
         int i = 0;
         List<PurchaseOrderLine> saved = new ArrayList<>();
         for (ExtractedDocument.Line l : exLines) {
@@ -166,7 +163,7 @@ public class PurchaseOrderService {
         return po;
     }
 
-    private record QuotationLineCandidate(UUID id, LineMatcher.Candidate candidate, Object ignored) {}
+
 
     private void resolveProduct(UUID org, UUID customerId, PurchaseOrderLine pl) {
         Product p = null;
@@ -198,8 +195,8 @@ public class PurchaseOrderService {
                 input.orderDate() == null ? original.getOrderDate() : input.orderDate(), input.paymentTermsDays(), input.deliveryDate(), input.deliveryDays(),
                 input.deliveryLocation(), input.incoterms(), input.freightResponsibility(), input.packagingInstructions(), input.requiresPartialShipment(),
                 input.notes(), input.discountPct() == null ? original.getDiscountPct() : input.discountPct(), input.taxPct() == null ? original.getTaxPct() : input.taxPct(),
-                original.getQuotationId(), input.lines());
-        PurchaseOrder rev = create(revised);
+                original.getAgreedVersion() == null ? null : original.getQuotationId(), input.lines());
+        PurchaseOrder rev = create(revised, original.getAgreedVersion());
         rev.setParentOrderId(original.getId());
         orders.save(rev);
         return rev;
@@ -218,6 +215,8 @@ public class PurchaseOrderService {
         PurchaseOrder po = require(id);
         if (!"RECEIVED".equals(po.getStatus()) && !"VERIFIED".equals(po.getStatus())) throw ApiException.conflict("INVALID_STATUS", "Orders in " + po.getStatus() + " status cannot be edited.");
         applyHeader(po, input);
+        po.setVerificationStatus("PENDING");
+        po.setStatus("RECEIVED");
         if (input.lines() != null && !input.lines().isEmpty()) {
             List<PurchaseOrderLine> old = lines.findByPurchaseOrderIdOrderBySortOrderAsc(id);
             costs.deleteByPurchaseOrderLineIdIn(old.stream().map(PurchaseOrderLine::getId).toList());
@@ -235,6 +234,10 @@ public class PurchaseOrderService {
         PurchaseOrder po = require(orderId);
         PurchaseOrderLine l = lines.findById(lineId).orElseThrow(() -> ApiException.notFound("Order line"));
         if (!l.getPurchaseOrderId().equals(orderId)) throw ApiException.notFound("Order line");
+        if (!Set.of("RECEIVED", "VERIFIED").contains(po.getStatus()))
+            throw ApiException.badRequest("Only orders under review can be edited.");
+        po.setVerificationStatus("PENDING");
+        po.setStatus("RECEIVED");
         applyLine(l, input);
         lines.save(l);
         l.setCorrected(true);
@@ -269,11 +272,17 @@ public class PurchaseOrderService {
     }
 
     @Transactional
-    public PurchaseOrder linkQuotation(UUID id, UUID quotationId) {
+    public PurchaseOrder linkQuotation(UUID id, UUID quotationId, Integer version) {
         PurchaseOrder po = require(id);
-        Quotation q = quotations.findById(quotationId).orElseThrow(() -> ApiException.notFound("Quotation"));
-        if (!q.getCustomerId().equals(po.getCustomerId())) throw ApiException.badRequest("Quotation belongs to a different customer.");
-        po.setQuotationId(quotationId);
+        if (!Set.of("RECEIVED","VERIFIED","UNDER_VERIFICATION").contains(po.getStatus()))
+            throw ApiException.badRequest("Only orders under review can be relinked.");
+        agreed.link(po, quotationId, version);
+        if ("UNDER_VERIFICATION".equals(po.getStatus())) {
+            approvals.flowsFor("ORDER", id).stream().filter(flow -> "PENDING".equals(flow.getStatus()))
+                    .forEach(flow -> approvals.cancelFlow(flow.getId(), "Quotation version changed"));
+        }
+        po.setStatus("RECEIVED");
+        audit.log("QUOTATION_LINKED", "PurchaseOrder", id, po.getNumber() + " / " + quotationId + " v" + po.getAgreedVersion(), null, null);
         po.setVerificationStatus("PENDING");
         orders.save(po);
         return po;
@@ -282,6 +291,7 @@ public class PurchaseOrderService {
     @Transactional
     public PurchaseOrder submitForApproval(UUID id) {
         PurchaseOrder po = require(id);
+        agreed.pinned(po);
         if (!"VERIFIED".equals(po.getVerificationStatus())) throw ApiException.conflict("NOT_VERIFIED", "Run verification before submitting the order for approval.");
         var attrs = new HashMap<String, Object>();
         attrs.put("riskLevel", po.getRiskLevel() == null ? "LOW" : po.getRiskLevel());
@@ -314,6 +324,8 @@ public class PurchaseOrderService {
         orders.findById(e.entityId()).ifPresent(po -> {
             if (!"UNDER_VERIFICATION".equals(po.getStatus())) return;
             if (e.approved()) {
+                agreed.pinned(po);
+                if (!"VERIFIED".equals(po.getVerificationStatus())) throw ApiException.badRequest("Verify this order again.");
                 po.setStatus("APPROVED");
                 if (salesOrders.findByPurchaseOrderId(po.getId()).isEmpty()) {
                     SalesOrder so = new SalesOrder();
@@ -366,18 +378,6 @@ public class PurchaseOrderService {
             return m;
         }).orElse(Map.of());
         return new Detail(po, customer, ls, cm, q, ap, disc, po.getRiskLevel(), prof);
-    }
-
-    @Transactional(readOnly = true)
-    public Optional<Quotation> findBestQuotation(UUID org, UUID customerId, List<LineInput> lines) {
-        List<Quotation> candidates = new ArrayList<>();
-        for (PurchaseOrder o : orders.findByOrganizationIdAndCustomerIdOrderByReceivedAtDesc(org, customerId)) {
-            if (o.getQuotationId() != null && candidates.stream().noneMatch(q -> q.getId().equals(o.getQuotationId()))) {
-                quotations.findById(o.getQuotationId()).ifPresent(candidates::add);
-            }
-        }
-        if (candidates.isEmpty()) return Optional.empty();
-        return Optional.of(candidates.get(0)); // most recent quotation for the customer; user can relink explicitly
     }
 
     // ───────────────────────── Internals ─────────────────────────

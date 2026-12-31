@@ -1,0 +1,2 @@
+invoice,date,due,customer,order,revision,currency,tax,total,description,quantity,rate,poLine,change
+INV-012,2026-12-01,2026-12-31,CUST-01,PO-100,ORIGINAL,INR,1800,11800,"Casting, machined",10,1000,1,
