@@ -11,7 +11,6 @@ html .rc-auth[data-login] {
   line-height: 20px;
 }
 .rc-auth[data-login] .auth-content { max-width: 364px; animation: none; }
-html .rc-auth[data-login] .auth-content > a { background-color: white; }
 html .rc-auth[data-login] h1 {
   color: var(--ink);
   margin-top: 16px;

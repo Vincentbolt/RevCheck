@@ -1,6 +1,21 @@
-# RevCheck
+<p align="center">
+  <img src="./frontend/public/favicon.svg" width="92" height="92" alt="RevCheck logo">
+</p>
 
-**Order verification and revenue recovery for manufacturers**
+<h1 align="center">RevCheck</h1>
+
+<p align="center"><em>Every commitment, delivery and exception — under control.</em></p>
+
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-7C3AED">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-D97706">
+  <img alt="Spring Boot 3.5" src="https://img.shields.io/badge/Spring%20Boot-3.5-4D8E32">
+  <img alt="Node.js 20 or newer" src="https://img.shields.io/badge/Node.js-%E2%89%A520-339933">
+  <img alt="PostgreSQL 17 in Docker Compose" src="https://img.shields.io/badge/PostgreSQL-17-336791">
+  <img alt="17 frontend tests passing" src="https://img.shields.io/badge/frontend%20tests-17%20passing-15803D">
+</p>
+
+<p align="center"><strong>Order verification and revenue recovery for manufacturers</strong></p>
 
 RevCheck helps sales, engineering and finance teams check customer purchase orders against quotations, price changes to a job and follow approved charges through invoicing and payment.
 
@@ -139,6 +154,8 @@ Open [the development workspace](http://localhost:5173) or [Swagger UI](http://l
 See the [installation guide](documentation/installation.md) for additional setup options.
 
 ## Testing
+
+The test badge reflects the last local Vitest run. See the CI workflow for commit-specific results.
 
 Run the backend tests from the repository root.
 

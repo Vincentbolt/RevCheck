@@ -1,3 +1,4 @@
+import { AppLogo } from './components/AppLogo';
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from './components/ui';
@@ -87,7 +88,7 @@ export function App() {
     return (
       <div className="flex h-full items-center justify-center bg-af-canvas">
         <div className="flex flex-col items-center gap-4">
-          <span className="block h-8 w-8 bg-white shadow-[inset_-12px_-12px_0_#8a05ff]" />
+          <AppLogo size={32} />
           <Spinner />
         </div>
       </div>

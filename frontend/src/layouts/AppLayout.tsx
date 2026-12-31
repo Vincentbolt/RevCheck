@@ -8,7 +8,7 @@ import {
 import { useAuth, can } from '../stores/auth';
 import { usePageTitle } from '../stores/pageTitle';
 import { api } from '../api/client';
-import { AppLogo } from '../components/AuthShell';
+import { AppLogo } from '../components/AppLogo';
 import ThemeToggle from '../components/ThemeToggle';
 import { titleCaseRole } from '../lib/format';
 
@@ -244,7 +244,7 @@ export default function AppLayout() {
   return (
     <div className="rc-work flex h-full bg-af-canvas">
       <aside className={`hidden h-full shrink-0 flex-col border-r border-white/[0.07] bg-af-side transition-all duration-150 lg:flex ${collapsedW}`}>
-        <Link to={isPlatform && !user?.organizationId ? '/admin' : '/dashboard'} aria-label="RevCheck home" className="flex h-[60px] shrink-0 items-center gap-2 border-b border-white/10 px-4 text-lg font-semibold"><AppLogo size={22}/>{!collapsed && 'RevCheck'}</Link>
+        <Link to={isPlatform && !user?.organizationId ? '/admin' : '/dashboard'} aria-label="RevCheck home" className="flex h-[60px] shrink-0 items-center gap-2 border-b border-white/10 px-4 text-lg font-semibold"><AppLogo size={18} />{!collapsed && 'RevCheck'}</Link>
         {sidebarBody}
       </aside>
       {sidebarOpen && (

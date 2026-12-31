@@ -1,3 +1,4 @@
+import { AppLogo } from './AppLogo';
 import { useEffect, useRef } from 'react';
 import { Link, useMatch } from 'react-router-dom';
 import ThemeToggle from './ThemeToggle';
@@ -17,11 +18,6 @@ function CornerGrid({ className }: { className: string }) {
       </div>)}
     </div>
   );
-}
-
-/** RevCheck mark: white square with a violet inset — the product's own interpretation of the reference logo. */
-export function AppLogo({ size = 26 }: { size?: number }) {
-  return <span aria-hidden="true" className="block shrink-0 bg-white" style={{ width: size - 4, height: size - 4, boxShadow: `inset -${size / 3}px -${size / 3}px 0 #8a05ff` }} />;
 }
 
 export default function AuthShell({ title, children, subtitle }: { title: string; children: React.ReactNode; subtitle?: string }) {
@@ -54,7 +50,7 @@ export default function AuthShell({ title, children, subtitle }: { title: string
       <CornerGrid className="left-0 top-0" />
       <CornerGrid className="bottom-0 right-0 rotate-180" />
       <div className="page-in auth-content relative w-full max-w-[364px]">
-        <Link to="/" aria-label="RevCheck home" className="mx-auto block h-8 w-8 bg-white shadow-[inset_-12px_-12px_0_#8a05ff]" />
+        <Link to="/" aria-label="RevCheck home" className="mx-auto block h-8 w-8"><AppLogo size={32} /></Link>
         <h1 className="mb-2 mt-5 text-center text-[30px] font-medium leading-tight tracking-[-0.02em] text-af-ink">{title}</h1>
         {subtitle && <p className="mb-8 mt-0 text-center text-[13px] leading-relaxed text-slate-400">{subtitle}</p>}
         {!subtitle && <div className="mb-8" />}

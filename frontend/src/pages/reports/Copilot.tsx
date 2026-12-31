@@ -1,7 +1,8 @@
+import { AppLogo } from '../../components/AppLogo';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Bot, Send, Sparkles, User, ArrowUpRight } from 'lucide-react';
+import { Send, Sparkles, User, ArrowUpRight } from 'lucide-react';
 import { api } from '../../api/client';
 import { PageHeader, SectionCard, Button, Badge, useToast } from '../../components/ui';
 import { useAuth } from '../../stores/auth';
@@ -48,7 +49,7 @@ export default function Copilot() {
           <div className="flex-1 space-y-4 overflow-y-auto p-6">
             {messages.length === 0 && (
               <div className="py-10 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center bg-white shadow-[inset_-8px_-8px_0_#8a05ff]"><Bot className="h-5 w-5 text-black" /></div>
+                <AppLogo size={48} className="mx-auto" />
                 <h2 className="mt-5 text-[18px] font-semibold text-slate-100">What would you like to know?</h2>
                 <p className="mx-auto mt-2 max-w-md text-[13px] text-slate-500">{user?.organization?.name ?? 'Your organization'} · questions about margins, exposure, changes, unbilled work and approvals are answered from live data.</p>
               </div>
@@ -58,7 +59,7 @@ export default function Copilot() {
                 <div key={i} className="flex justify-end"><div className="max-w-[75%] bg-white/[0.06] px-4 py-2.5 text-[13.5px] text-slate-100 ring-1 ring-white/[0.08]"><span className="mr-2 font-mono text-[10px] uppercase tracking-wider text-slate-500">You</span>{m.text}</div></div>
               ) : (
                 <div key={i} className="flex gap-3">
-                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center bg-white shadow-[inset_-5px_-5px_0_#8a05ff]"><Bot className="h-3.5 w-3.5 text-black" /></div>
+                  <AppLogo size={28} className="mt-0.5" />
                   <div className="min-w-0 max-w-[85%]">
                     <div className="card p-4 text-[13.5px] leading-relaxed text-slate-200">{m.text}</div>
                     {m.answer && (
@@ -85,7 +86,7 @@ export default function Copilot() {
                 </div>
               )
             ))}
-            {busy && <div className="flex gap-3"><div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center bg-white shadow-[inset_-5px_-5px_0_#8a05ff]"><Bot className="h-3.5 w-3.5 text-black" /></div><div className="skeleton h-10 w-64" /></div>}
+            {busy && <div className="flex gap-3"><AppLogo size={28} className="mt-0.5" /><div className="skeleton h-10 w-64" /></div>}
             <div ref={endRef} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); void ask(input); }} className="flex items-center gap-2 border-t border-white/[0.06] p-3">

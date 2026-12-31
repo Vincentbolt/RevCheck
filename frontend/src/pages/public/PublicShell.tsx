@@ -1,3 +1,4 @@
+import { AppLogo } from '../../components/AppLogo';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
@@ -8,7 +9,7 @@ const MENU: [string, string][] = [
   ['Product', '/features'], ['Industries', '/industries'], ['Pricing', '/pricing'], ['ROI calculator', '/roi-calculator'],
   ['Demo', '/demo'], ['FAQ', '/faq'], ['About', '/about'], ['Contact', '/contact'],
 ];
-const Logo = () => <Link to="/" className="lp-logo"><i />RevCheck</Link>;
+const Logo = () => <Link to="/" className="lp-logo"><AppLogo />RevCheck</Link>;
 
 /** Marketing shell: shared dark marketing palette. */
 export default function PublicShell() {
