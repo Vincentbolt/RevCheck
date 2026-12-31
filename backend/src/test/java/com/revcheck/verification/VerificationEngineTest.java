@@ -1,0 +1,153 @@
+package com.revcheck.verification;
+
+import com.revcheck.orders.entity.PurchaseOrder;
+import com.revcheck.orders.entity.PurchaseOrderLine;
+import com.revcheck.quotation.entity.QuotationLine;
+import com.revcheck.quotation.entity.QuotationVersion;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Rule-driven verification: every finding carries expected/received values and a typed impact. */
+class VerificationEngineTest {
+
+    private static QuotationVersion quotation(int paymentDays, int deliveryDays) {
+        QuotationVersion v = new QuotationVersion();
+        v.setStatus("CUSTOMER_ACCEPTED");
+        v.setCurrency("INR");
+        v.setPaymentTermsDays(paymentDays);
+        v.setDeliveryDays(deliveryDays);
+        v.setValidUntil(LocalDate.now().plusDays(30));
+        v.setSubtotal(new BigDecimal("587112.00"));
+        v.setTotal(new BigDecimal("692792.16"));
+        return v;
+    }
+
+    private static QuotationLine qLine(String id, String desc, String qty, String price, String material) {
+        QuotationLine l = new QuotationLine();
+        l.setId(UUID.fromString(id));
+        l.setDescription(desc);
+        l.setPartNumber("PN-" + desc.toUpperCase().charAt(0));
+        l.setQuantity(new BigDecimal(qty));
+        l.setUnitPrice(new BigDecimal(price));
+        l.setUnit("PCS");
+        l.setMaterialGrade(material);
+        l.setLineTotal(new BigDecimal(qty).multiply(new BigDecimal(price)));
+        return l;
+    }
+
+    private static PurchaseOrder order(int paymentDays, int deliveryDays, String subtotal) {
+        PurchaseOrder o = new PurchaseOrder();
+        o.setNumber("PO-1");
+        o.setCurrency("INR");
+        o.setStatus("RECEIVED");
+        o.setPaymentTermsDays(paymentDays);
+        o.setDeliveryDays(deliveryDays);
+        o.setSubtotal(new BigDecimal(subtotal));
+        o.setTotal(new BigDecimal(subtotal));
+        return o;
+    }
+
+    private static PurchaseOrderLine poLine(String id, String desc, String qty, String price, String material) {
+        PurchaseOrderLine l = new PurchaseOrderLine();
+        l.setId(UUID.fromString(id));
+        l.setDescription(desc);
+        l.setPartNumber("PN-" + desc.toUpperCase().charAt(0));
+        l.setQuantity(new BigDecimal(qty));
+        l.setUnitPrice(new BigDecimal(price));
+        l.setUnit("PCS");
+        l.setMaterialGrade(material);
+        l.setLineTotal(new BigDecimal(qty).multiply(new BigDecimal(price)));
+        return l;
+    }
+
+    private static VerificationEngine.Input input(QuotationVersion q, List<QuotationLine> ql, PurchaseOrder o, List<PurchaseOrderLine> pl) {
+        List<Map.Entry<LineMatcher.Candidate, QuotationLine>> qc = new ArrayList<>();
+        for (QuotationLine l : ql) qc.add(new AbstractMap.SimpleEntry<>(new LineMatcher.Candidate(null, l.getPartNumber(), null, l.getDescription()), l));
+        List<Map.Entry<LineMatcher.Candidate, PurchaseOrderLine>> rc = new ArrayList<>();
+        for (PurchaseOrderLine l : pl) rc.add(new AbstractMap.SimpleEntry<>(new LineMatcher.Candidate(null, l.getPartNumber(), null, l.getDescription()), l));
+        return new VerificationEngine.Input(q, ql, o, pl, Map.of(), Map.of(), Map.of(), Map.of(), new BigDecimal("18.00"), Map.of(), LineMatcher.match(qc, rc));
+    }
+
+    @Test
+    @DisplayName("A lower unit price is a critical commercial finding with a calculated exposure")
+    void priceVariance() {
+        List<VerificationEngine.Finding> findings = VerificationEngine.run(input(
+                quotation(30, 45), List.of(qLine("00000000-0000-0000-0000-000000000001", "Lever arm", "600", "978.52", "SS316")),
+                order(30, 45, "525612.00"), List.of(poLine("00000000-0000-0000-0000-000000000011", "Lever arm", "600", "876.02", "SS316"))));
+        VerificationEngine.Finding price = findings.stream().filter(f -> f.fieldName().equals("unitPrice")).findFirst().orElseThrow(() -> new AssertionError("unitPrice finding missing: " + findings));
+        assertEquals("COMMERCIAL", price.category());
+        assertEquals("CRITICAL", price.severity());
+        assertEquals("CALCULATED", price.impactType());
+        assertEquals(new BigDecimal("978.52"), new BigDecimal(price.expected()));
+        assertEquals(new BigDecimal("876.02"), new BigDecimal(price.received()));
+        assertEquals(new BigDecimal("61500.00"), price.financialImpact(), "600 × (978.52 − 876.02)");
+        assertEquals("SALES_MANAGER", price.approverRole());
+        assertNotNull(price.recommendedAction());
+        assertEquals(UUID.fromString("00000000-0000-0000-0000-000000000001"), price.quotationLineId());
+    }
+
+    @Test
+    @DisplayName("Longer payment terms and shorter delivery are reported without invented financing cost")
+    void termsChange() {
+        List<VerificationEngine.Finding> findings = VerificationEngine.run(input(
+                quotation(30, 45), List.of(qLine("00000000-0000-0000-0000-000000000001", "Lever arm", "600", "978.52", "SS316")),
+                order(90, 30, "587112.00"), List.of(poLine("00000000-0000-0000-0000-000000000011", "Lever arm", "600", "978.52", "SS316"))));
+        VerificationEngine.Finding payment = findings.stream().filter(f -> f.fieldName().equals("paymentTermsDays")).findFirst().orElseThrow();
+        assertEquals("30", payment.expected());
+        assertEquals("90", payment.received());
+        assertNotEquals("CALCULATED", payment.impactType(), "financing cost is not calculated without an input rate");
+        VerificationEngine.Finding delivery = findings.stream().filter(f -> f.fieldName().equals("deliveryDays")).findFirst().orElseThrow();
+        assertEquals("HIGH", delivery.severity());
+        assertTrue(findings.stream().noneMatch(f -> f.financialImpact() != null && f.financialImpact().signum() > 0), "no monetary impact is invented for term changes");
+    }
+
+    @Test
+    @DisplayName("Technical changes (material grade) are critical and routed to engineering")
+    void technicalChange() {
+        List<VerificationEngine.Finding> findings = VerificationEngine.run(input(
+                quotation(30, 45), List.of(qLine("00000000-0000-0000-0000-000000000001", "Lever arm", "600", "978.52", "DUPLEX 2205")),
+                order(30, 45, "587112.00"), List.of(poLine("00000000-0000-0000-0000-000000000011", "Lever arm", "600", "978.52", "SS316"))));
+        VerificationEngine.Finding material = findings.stream().filter(f -> f.fieldName().equals("materialGrade")).findFirst().orElseThrow();
+        assertEquals("TECHNICAL", material.category());
+        assertEquals("CRITICAL", material.severity());
+        assertEquals("ENGINEERING", material.departmentCode());
+    }
+
+    @Test
+    @DisplayName("Unquoted lines and missing quoted lines are both reported with their line totals")
+    void lineCoverage() {
+        List<VerificationEngine.Finding> findings = VerificationEngine.run(input(
+                quotation(30, 45), List.of(
+                        qLine("00000000-0000-0000-0000-000000000001", "Lever arm", "600", "978.52", "SS316"),
+                        qLine("00000000-0000-0000-0000-000000000002", "Bracket", "100", "500.00", "SS304")),
+                order(30, 45, "587112.00"), List.of(
+                        poLine("00000000-0000-0000-0000-000000000011", "Lever arm", "600", "978.52", "SS316"),
+                        poLine("00000000-0000-0000-0000-000000000012", "Painted enclosure", "5", "20000.00", null))));
+        VerificationEngine.Finding missing = findings.stream().filter(f -> f.ruleCode().equals("MISSING_QUOTED_LINE")).findFirst().orElseThrow();
+        assertEquals(new BigDecimal("50000.00"), missing.financialImpact());
+        VerificationEngine.Finding extra = findings.stream().filter(f -> f.ruleCode().equals("EXTRA_UNQUOTED_LINE")).findFirst().orElseThrow();
+        assertEquals("HIGH", extra.severity());
+        assertEquals("REQUIRES_CONFIRMATION", extra.impactType(), "unpriced work needs a price before it can be calculated");
+    }
+
+    @Test
+    @DisplayName("An identical order produces no findings")
+    void cleanOrder() {
+        List<VerificationEngine.Finding> findings = VerificationEngine.run(input(
+                quotation(30, 45), List.of(qLine("00000000-0000-0000-0000-000000000001", "Lever arm", "600", "978.52", "SS316")),
+                order(30, 45, "587112.00"), List.of(poLine("00000000-0000-0000-0000-000000000011", "Lever arm", "600", "978.52", "SS316"))));
+        assertTrue(findings.isEmpty(), () -> "unexpected findings: " + findings.stream().map(VerificationEngine.Finding::ruleCode).toList());
+    }
+
+    @Test
+    @DisplayName("Without a quotation nothing is compared")
+    void noQuotation() {
+        assertTrue(VerificationEngine.run(new VerificationEngine.Input(null, List.of(), order(30, 45, "1"), List.of(), Map.of(), Map.of(), Map.of(), Map.of(), BigDecimal.ZERO, Map.of(), List.of())).isEmpty());
+    }
+}

@@ -1,0 +1,228 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   render-index.css — public index page (Landing) only.
+   Theme/colours/animations/transitions/typography matched to render.com's
+   homepage, tokens extracted from render.com's production CSS:
+
+     background  #0d0d0d (gray-900)   surface  #141414 (gray-800)
+     border      #272727 (gray-700)   text     #fff / #e3e3e3 / #b3b3b3 / #6b6b6b
+     accent      #8a05ff (purple-600) links #d1b8ff (purple-200)
+     promo/wash  #1c0037 / #2a0052    burn a/b #e96770 / #c29eff
+     ease        cubic-bezier(.16,1,.3,1) — "burn" per-character headline reveal
+     type        Inter Tight (closest free match to render.com's PP Neue Montreal)
+
+   Everything is scoped under .r — the light `.lp` classes in landing.css are
+   untouched and keep serving the other marketing subpages.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.r{
+  --bg:#0d0d0d; --bg2:#141414; --bg3:#191919;
+  --line:#272727; --line-soft:rgba(255,255,255,.08);
+  --fg:#fff; --fg2:#e3e3e3; --fg3:#b3b3b3; --fg4:#8f8f8f; --fg5:#6b6b6b;
+  --link:#d1b8ff; --acc:#8a05ff; --acc-strong:#48008c; --deep:#1c0037; --deep2:#2a0052;
+  --burn-a:#e96770; --burn-b:#c29eff;
+  --ease:cubic-bezier(.16,1,.3,1); --ease2:cubic-bezier(.9,.1,.1,.9);
+  color-scheme:dark;
+  background:var(--bg); color:var(--fg2);
+  font-family:'Inter Tight','Inter',Figtree,ui-sans-serif,system-ui,sans-serif;
+  font-size:16px; line-height:1.5; min-height:100%;
+  -webkit-font-smoothing:antialiased;
+}
+.r ::selection{background:var(--acc);color:#fff}
+.r :focus-visible{outline:2px solid #c29eff;outline-offset:2px}
+.r h1,.r h2,.r h3{color:var(--fg);font-weight:500;letter-spacing:-.03em;line-height:1.06;margin:0}
+.r h1{font-size:clamp(40px,6.4vw,80px)}
+.r h2{font-size:clamp(30px,3.8vw,52px)}
+.r h3{font-size:19px;letter-spacing:-.02em;line-height:1.3}
+.r p{margin:0}
+.r a{color:inherit;text-decoration:none}
+.r-mut{color:var(--fg3)}
+.r-wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+
+/* ── Promo bar (render.com: purple-900 band above the header) ────────────── */
+.r-promo{background:var(--deep);color:var(--fg2);text-align:center;font-size:13.5px;padding:9px 16px}
+.r-promo a{color:var(--link);text-decoration:underline;text-underline-offset:3px;transition:color .2s}
+.r-promo a:hover{color:#fff}
+
+/* ── Header (sticky 60px, blurred — render.com header-height:60px) ───────── */
+.r-head{position:sticky;top:0;z-index:50;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--line)}
+.r-nav{display:flex;align-items:center;gap:28px;height:60px}
+.r-logo{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;color:var(--fg);letter-spacing:-.02em}
+.r-logo i{display:block;width:22px;height:22px;background:#fff;box-shadow:inset -8px -8px 0 var(--acc)}
+.r-links{display:flex;gap:24px;font-size:14.5px;color:var(--fg3)}
+.r-links a{transition:color .2s}
+.r-links a:hover{color:var(--fg)}
+.r-links a.on{color:var(--link)}
+.r-right{margin-left:auto;display:flex;align-items:center;gap:20px;font-size:14.5px}
+.r-right>a{color:var(--fg2);transition:color .2s}
+.r-right>a:hover{color:#fff}
+.r-burger,.r-mobile{display:none}
+
+/* ── Buttons: white primary, purple wipe on hover (render.com "button-wipe") */
+/* scoped .r .r-btn to win over generic link colors; isolation + z-index:-1
+   keeps the wipe layer between the white background and the label text */
+.r .r-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  height:40px;padding:0 18px;border:0;border-radius:2px;cursor:pointer;isolation:isolate;
+  background:#fff;color:#0d0d0d;font:500 14px/1 inherit;font-family:inherit;letter-spacing:0;
+  overflow:hidden;transition:color .15s var(--ease)}
+.r .r-btn::after{content:'';position:absolute;inset:0;z-index:-1;background:var(--acc);
+  clip-path:inset(0 0 0 100%);transition:clip-path .15s var(--ease2)}
+.r .r-btn:hover,.r .r-btn:focus-visible{color:#fff}
+.r .r-btn:hover::after,.r .r-btn:focus-visible::after{clip-path:inset(0)}
+.r .r-btn svg{transition:transform .2s var(--ease)}
+.r .r-btn:hover svg{transform:translateX(3px)}
+.r .r-btn--ghost{background:transparent;color:var(--fg2);box-shadow:inset 0 0 0 1px var(--line)}
+.r .r-btn--ghost::after{background:#fff}
+.r .r-btn--ghost:hover,.r .r-btn--ghost:focus-visible{color:#0d0d0d}
+.r .r-btn--ghost:hover::after,.r .r-btn--ghost:focus-visible::after{clip-path:inset(0)}
+.r .r-btn--lg{height:46px;padding:0 22px;font-size:15px}
+
+/* ── Hero (render.com: centered, radial purple wash from the top) ────────── */
+.r-hero{padding:104px 0 72px;text-align:center;
+  background:radial-gradient(90% 70% at 50% 0%,color-mix(in srgb,var(--deep2) 34%,transparent),transparent 70%)}
+.r-hero h1{max-width:16ch;margin-inline:auto}
+.r-kicker{font:500 12px/1.5 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--link)}
+.r-sub{margin:24px auto 0;max-width:640px;font-size:19px;line-height:1.55;color:var(--fg3)}
+.r-sub b{color:var(--fg2);font-weight:500}
+.r-ctas{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px;margin-top:32px}
+.r-fine{margin-top:18px;font-size:13px;color:var(--fg4)}
+
+/* ── "Burn" headline reveal — render.com's signature char animation ─────────
+   Base state = fully visible (render.com's [data-on=load] variant); each
+   keyframe only defines its 0% (from) frame, so with `backwards` fill the
+   chars start hidden during their staggered delay and settle at the base. */
+.r-burn{--burn-ease:cubic-bezier(.16,1,.3,1)}
+.r-burn .w{display:inline-block;white-space:nowrap}
+.r-burn .c{display:inline-block;
+  opacity:1;
+  background-image:linear-gradient(to bottom,
+    transparent 0 16%,
+    var(--burn-b) 34%,
+    var(--burn-a) 52%,
+    color-mix(in oklab,var(--burn-a) 40%,currentColor) 64%,
+    currentColor 76%);
+  -webkit-text-fill-color:transparent;
+  background-repeat:no-repeat;
+  background-size:100% 420%;
+  background-position:50% 100%;
+  -webkit-background-clip:text;
+  background-clip:text;
+  animation:r-burn-fade .7s var(--burn-ease) backwards,
+             r-burn-lift 1.1s var(--burn-ease) backwards,
+             r-burn-focus .9s var(--burn-ease) backwards,
+             r-burn-sweep 1.7s cubic-bezier(.3,.1,.25,1) backwards;
+  animation-delay:calc(var(--i)*var(--burn-step));
+}
+@keyframes r-burn-fade{0%{opacity:0}}
+@keyframes r-burn-lift{0%{translate:0 .32em}}
+@keyframes r-burn-focus{0%{filter:blur(6px)}}
+@keyframes r-burn-sweep{0%{background-position:50% 0}100%{background-position:50% 100%}}
+/* Elements after the headline fade up after the burn (render: [data-burn-follow]) */
+.r-follow{opacity:0;translate:0 14px;
+  transition:opacity .8s cubic-bezier(.16,1,.3,1) var(--burn-follow-delay,.26s),
+             translate 1s cubic-bezier(.16,1,.3,1) var(--burn-follow-delay,.26s)}
+.r-follow[data-in]{opacity:1;translate:none}
+/* Rotating phrase slot: fixed height so the H1 never jumps */
+.r-rot{display:inline-block;min-height:1.06em;vertical-align:bottom}
+
+/* ── Product visual: glass tiles + terminal ───────────────────────────────── */
+.r-visual{margin-top:72px}
+.r-visual-cap{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-size:13px;color:var(--fg4)}
+.r-visual-cap b{color:var(--fg2);font-weight:500}
+.r-visual-cap .dot{width:6px;height:6px;border-radius:50%;background:var(--acc)}
+.r-tilewrap{position:relative;border:1px solid var(--line);border-radius:4px;background:var(--bg2);
+  padding:24px;overflow:hidden;
+  background-image:radial-gradient(60% 80% at 85% 110%,color-mix(in srgb,var(--acc) 12%,transparent),transparent 70%)}
+.r-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.r-tile{display:flex;gap:12px;align-items:center;min-width:0;
+  border:1px solid var(--line-soft);border-radius:2px;padding:14px;
+  background:color-mix(in srgb,var(--bg) 62%,transparent);
+  backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);
+  transition:transform .15s ease-out,border-color .15s ease-out}
+.r-tile:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.25)}
+.r-tile>svg{flex:none;color:var(--link)}
+.r-tile div{min-width:0;flex:1}
+.r-tile p{font-size:14px;font-weight:500;color:var(--fg)}
+.r-tile small{display:block;margin-top:2px;font-size:12px;color:var(--fg4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r-tile .ok{color:#45c98f}
+.r-tile .warn{color:#e96770}
+.r-term{margin-top:14px}
+
+/* ── Logo marquee (industries) ────────────────────────────────────────────── */
+.r-marq{overflow:hidden;margin-top:64px;
+  mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.r-marq div{display:flex;width:max-content;animation:r-scroll 32s linear infinite}
+.r-marq:hover div{animation-play-state:paused}
+.r-marq span{padding:0 36px;font-size:19px;font-weight:500;color:var(--fg4);white-space:nowrap;letter-spacing:-.02em}
+@keyframes r-scroll{to{transform:translateX(-50%)}}
+
+/* ── Sections with fade-up reveal (render: fade-up .8s) ────────────────────── */
+.r-sec{padding-top:88px;padding-bottom:0}
+.r-fu{opacity:0;translate:0 14px;transition:opacity .8s cubic-bezier(.16,1,.3,1),translate 1s cubic-bezier(.16,1,.3,1)}
+.r-fu[data-in]{opacity:1;translate:none}
+.r-sec .lead{margin-top:18px;max-width:680px;font-size:18px;line-height:1.55;color:var(--fg3)}
+.r-cells{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:1px;
+  background:var(--line);border:1px solid var(--line);border-radius:4px;margin-top:48px;overflow:hidden}
+.r-cells>div{background:var(--bg);padding:28px;transition:background .25s}
+.r-cells>div:hover{background:var(--bg2)}
+.r-cells h3{margin:16px 0 10px}
+.r-cells p{font-size:14.5px;line-height:1.6;color:var(--fg3)}
+.r-cells svg{color:var(--link)}
+.r-num{display:grid;place-items:center;width:30px;height:30px;border-radius:2px;
+  background:var(--acc);color:#fff;font:500 13px/1 'JetBrains Mono',ui-monospace,monospace}
+.r-code{margin-top:20px;border:1px solid var(--line);border-radius:2px;background:var(--bg2);
+  font:12px/1.9 'JetBrains Mono',ui-monospace,monospace;padding:12px 14px;color:var(--fg3);overflow-wrap:anywhere}
+.r-code em{font-style:normal;color:var(--link)}
+.r-code .ok{color:#45c98f}
+
+/* ── CTA band (render.com prefooter purple wash) ──────────────────────────── */
+.r-cta{margin-top:112px;padding:104px 0;text-align:center;
+  background:radial-gradient(70% 100% at 50% 100%,color-mix(in srgb,var(--deep2) 55%,transparent),transparent 75%)}
+.r-cta h2{max-width:760px;margin:0 auto}
+.r-cta p{margin:16px auto 0;max-width:560px;font-size:18px;color:var(--fg3)}
+.r-cta .r-ctas{justify-content:center}
+
+/* ── Footer (dark, hairline, like render.com footer) ──────────────────────── */
+.r-foot{border-top:1px solid var(--line);padding-top:64px;padding-bottom:48px}
+.r-foot-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px}
+.r-foot .tag{margin-top:16px;max-width:280px;font-size:13.5px;line-height:1.6;color:var(--fg4)}
+.r-foot b{display:block;font-size:13px;font-weight:500;color:var(--fg2)}
+.r-foot ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px}
+.r-foot li a{font-size:13.5px;color:var(--fg4);transition:color .2s}
+.r-foot li a:hover{color:var(--link)}
+.r-foot-legal{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;
+  margin-top:56px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--fg5)}
+
+/* ── Responsive (breakpoints mirror render.com: 1024 / 768 / 640) ─────────── */
+@media (max-width:1023px){
+  .r-hero{padding-top:80px}
+  .r-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .r-cells{grid-template-columns:minmax(0,1fr)!important}
+  .r-foot-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:900px){
+  .r-links,.r-right{display:none}
+  .r-burger{display:block;margin-left:auto;background:0;border:0;color:var(--fg2);cursor:pointer;padding:8px}
+  .r-mobile{display:grid;gap:4px;padding:0 24px 20px}
+  .r-mobile a{padding:10px 0;font-size:15px;color:var(--fg2)}
+  .r-mobile a:hover{color:var(--link)}
+}
+@media (max-width:640px){
+  .r-hero{padding-top:56px}
+  .r-hero h1{font-size:clamp(30px,9vw,40px)}
+  .r-sub{font-size:17px}
+  .r-tiles{grid-template-columns:minmax(0,1fr)}
+  .r-ctas .r-btn,.r-ctas .r-btn--lg{width:100%}
+  .r-foot-grid{grid-template-columns:1fr}
+  .r-promo{font-size:12.5px}
+}
+
+/* ── Reduced motion: show everything immediately (render.com does the same) ─ */
+@media (prefers-reduced-motion:reduce){
+  .r *{animation:none!important;transition:none!important}
+  .r-burn .c{opacity:1;filter:none;background:0 0;-webkit-text-fill-color:currentColor;translate:none}
+  .r-follow,.r-fu{opacity:1;translate:none}
+}

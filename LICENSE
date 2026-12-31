@@ -1,0 +1,22 @@
+RevCheck — Proprietary License (All Rights Reserved)
+
+Copyright (c) 2026 RevCheck. All rights reserved.
+
+This software and its source code ("Software") are proprietary and confidential.
+Unless you have signed a separate commercial agreement with the licensor, you may not:
+
+  • copy, modify, distribute, sublicense, sell or lease the Software, in whole or in part;
+  • reverse engineer, decompile or disassemble the Software, except to the extent
+    expressly permitted by applicable law;
+  • remove or alter any proprietary notices on the Software;
+
+without the prior written consent of the licensor.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE LICENSOR BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+Third-party components (Spring Boot, React, PostgreSQL drivers, PDFBox, Apache POI,
+OpenPDF, Lombok, Tailwind CSS, Recharts and others) remain under their respective
+open-source licences. Sample documents and demo data are fictional.

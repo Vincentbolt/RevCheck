@@ -1,0 +1,19 @@
+# Optional monitoring stack:  docker compose -f docker-compose.yml -f infrastructure/monitoring/docker-compose.monitoring.yml up -d
+# Then open Grafana at http://localhost:3000 (admin / change-this-password).
+# Requires `management.endpoints.web.exposure.include=health,info,prometheus` and `management.metrics.export.prometheus.enabled=true`
+# in the backend configuration (add to .env as SPRING_APPLICATION_JSON or application.yml).
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infrastructure/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+    restart: unless-stopped
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-change-this-password}
+    volumes:
+      - ./infrastructure/monitoring/grafana:/etc/grafana/provisioning/datasources:ro
+    ports: ["3000:3000"]
+    restart: unless-stopped

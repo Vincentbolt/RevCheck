@@ -1,0 +1,4 @@
+code,name,category,unit,standard_cost,labour_cost,machine_cost,drawing_number,drawing_revision,material_grade
+PRD-9001,Connector plate,Sheet metal,PCS,210.50,95.00,60.00,DRG-9001,V1,CRCA
+PRD-9002,Torque tube,Weldments,PCS,340.00,140.00,80.00,DRG-9002,V3,EN19
+PRD-9003,Sensor bracket,Machined components,PCS,95.25,45.00,30.00,DRG-9003,V2,Al 6061

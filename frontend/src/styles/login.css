@@ -1,0 +1,106 @@
+/* Only the sign-in and MFA screen. Dashboard theme remains an independent preference. */
+html .rc-auth[data-login] {
+  --canvas: #0d0d0d;
+  --ink: #fafafa;
+  --violet: #c8baff;
+  color-scheme: dark;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: "Neue Montreal", Inter, Figtree, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+}
+.rc-auth[data-login] .auth-content { max-width: 364px; animation: none; }
+html .rc-auth[data-login] .auth-content > a { background-color: white; }
+html .rc-auth[data-login] h1 {
+  color: var(--ink);
+  margin-top: 16px;
+  font-size: clamp(25px, 5vw, 32px);
+  line-height: 1.15;
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+html .rc-auth[data-login] .label {
+  color: #ededed;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: .005em;
+  margin-bottom: 8px;
+}
+html .rc-auth[data-login] .input {
+  background: var(--canvas);
+  color: var(--ink);
+  border: 1px solid #6b6b6b;
+  border-radius: 0;
+  min-height: 40px;
+  letter-spacing: .01em;
+  transition: border-color .15s;
+}
+html .rc-auth[data-login] .input:not(#code) { font-size: 14px; }
+html .rc-auth[data-login] #code { letter-spacing: .4em; }
+html .rc-auth[data-login] .input::placeholder { color: #999; }
+html .rc-auth[data-login] .input:hover { border-color: #aaa; }
+html .rc-auth[data-login] .input:focus { border-color: var(--violet); box-shadow: 0 0 0 1px var(--violet); }
+html .rc-auth[data-login] .input:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: inset 0 0 0 100px var(--canvas);
+  caret-color: var(--ink);
+}
+html .rc-auth[data-login] :is(.text-slate-200,.text-slate-300,.text-slate-400,.text-slate-500) { color: #c6c6c6; }
+html .rc-auth[data-login] .text-brand-300 { color: var(--violet); }
+html .rc-auth[data-login] .alert-danger { color: #ffacb8; }
+html .rc-auth[data-login] :is(a,summary,button:not(.rc-primary)):hover { color: white; }
+.rc-auth[data-login] :is(form a,summary):hover { text-decoration: underline; text-underline-offset: 3px; }
+html .rc-auth[data-login] .rc-btn.rc-primary {
+  background: #fff;
+  border-radius: 0;
+  color: var(--canvas);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 500;
+  transition: background-color .15s;
+}
+html .rc-auth[data-login] .rc-btn.rc-primary:enabled:hover { background: #e6e6e6; filter: none; }
+.rc-auth[data-login] details { margin-top: 24px; }
+.rc-auth[data-login] details .pop { background: #141414; overflow-wrap: anywhere; }
+
+/* One shared hairline between adjacent cells, with a few detached edge cells. */
+.rc-auth[data-login] .auth-grid { --cell: min(32px, 2.4vw, 3.5vh); opacity: 1; }
+.rc-auth[data-login] .auth-grid i {
+  box-sizing: content-box;
+  width: calc(var(--cell) - 1px);
+  height: calc(var(--cell) - 1px);
+  border-color: #4d4d4d;
+  background: var(--canvas);
+  box-shadow: none;
+  transition: transform .45s ease-out, border-color .2s;
+}
+.rc-auth[data-login] .auth-grid .loose {
+  animation: login-drift 9s ease-in-out infinite alternate;
+  transform: translate(var(--shift-x, 0px),var(--shift-y, 0px));
+}
+@keyframes login-drift {
+  0%, 25% { translate: 0 0; }
+  55%, 75% { translate: 0 var(--cell); }
+  100% { translate: var(--cell) 0; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .rc-auth[data-login] .auth-grid i:hover {
+    position: relative;
+    z-index: 2;
+    animation-play-state: paused;
+    border-color: #888;
+    transform: translate(4px,-5px);
+  }
+}
+@media (max-width: 900px), (max-height: 720px) {
+  .rc-auth[data-login] .auth-grid { --cell: min(2vw, 1.45vh); opacity: .8; }
+}
+@media (max-width: 639px) {
+  .rc-auth[data-login] { padding: 64px 20px; }
+  .rc-auth[data-login] .auth-grid { --cell: min(3vw, 1.1vh); mask-image: none; }
+  html .rc-auth[data-login] .input:not(#code) { font-size: 16px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce), (hover: none) {
+  .rc-auth[data-login] .auth-grid i { animation: none; transform: none; }
+}
