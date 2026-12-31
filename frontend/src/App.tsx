@@ -1,6 +1,6 @@
 import { AppLogo } from './components/AppLogo';
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ToastProvider } from './components/ui';
 import { useAuth } from './stores/auth';
 import { setUnauthorizedHandler } from './api/client';
@@ -77,10 +77,21 @@ function RequireOrg({ children }: { children: React.ReactElement }) {
   return children;
 }
 
+const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
+
+function PrivateAccess() {
+  return <section className="lp-wrap" style={{paddingBlock: 80}}>
+    <h1>Private demonstration</h1>
+    <p className="my-6">Registration and sales enquiries are closed on this server. Explore the sample order without an account or sign in as the owner.</p>
+    <div className="rc-actions"><Link className="lp-btn" to="/demo">View sample order</Link><Link to="/login">Sign in</Link></div>
+  </section>;
+}
+
 export function App() {
   const { user, initialized, init } = useAuth();
   useEffect(() => {
-    setUnauthorizedHandler(() => { if (window.location.pathname !== '/login') window.location.assign('/login'); });
+    // Let the existing route guards handle session expiry. Public routes stay open.
+    setUnauthorizedHandler(() => useAuth.setState({ user: null }));
     void init();
   }, [init]);
 
@@ -95,27 +106,27 @@ export function App() {
     );
   }
 
-  const restricted = import.meta.env.VITE_PRIVATE_DEMO === "true";
+
   const home = user ? (user.isPlatformAdmin && !user.organizationId ? '/admin' : '/dashboard') : '/';
   return (
     <ToastProvider>
       <BrowserRouter>
         <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center"><Spinner /></div>}>
         <Routes>
-          {!restricted && <Route element={<PublicShell />}>
-            <Route path="/" element={user ? <Navigate to={home} replace /> : <Landing />} />
+          <Route element={<PublicShell />}>
+            <Route path="/" element={<Landing />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/roi-calculator" element={<RoiCalculator />} />
             <Route path="/features" element={<Features />} />
             <Route path="/industries" element={<Industries />} />
             <Route path="/demo" element={<ProductDemo />} />
-            <Route path="/contact" element={<ContactSales />} />
+            <Route path="/contact" element={restricted ? <PrivateAccess /> : <ContactSales />} />
             <Route path="/about" element={<About />} />
             <Route path="/faq" element={<Faq />} />
             <Route path="/privacy" element={<Legal kind="privacy" />} />
             <Route path="/terms" element={<Legal kind="terms" />} />
-          </Route>}
-          {restricted && <Route path="/" element={<Navigate to={user ? home : '/login'} replace />} />}
+            {restricted && <Route path="/register" element={user ? <Navigate to={home} replace /> : <PrivateAccess />} />}
+          </Route>
           <Route path="/login" element={user ? <Navigate to={home} replace /> : <Login />} />
           {!restricted && <>
           <Route path="/register" element={user ? <Navigate to={home} replace /> : <Register />} />
@@ -125,7 +136,7 @@ export function App() {
           <Route path="/accept-invitation" element={<AcceptInvitation />} />
           </>}
 
-          <Route element={user ? <AppLayout key={JSON.stringify([user.id, user.organizationId, user.role])} /> : <Navigate to="/login" replace />}>
+          <Route element={<RequireAuth><AppLayout key={JSON.stringify([user?.id, user?.organizationId, user?.role])} /></RequireAuth>}>
             <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />
             <Route path="/dashboard" element={<RequireAuth><RequireOrg><Dashboard /></RequireOrg></RequireAuth>} />
             <Route path="/workspace" element={<RequireAuth><RequireOrg><Workspace /></RequireOrg></RequireAuth>} />

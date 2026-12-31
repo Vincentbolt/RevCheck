@@ -138,7 +138,7 @@ export default function RoiCalculator() {
               <b>This is arithmetic on your assumptions, not a promise.</b> The model assumes every unpriced change is billed and paid, and that {Math.round(TIME_SAVED * 100)}% of the manual checking time is removed. Inside RevCheck, a benefit appears on the ROI dashboard only after a finance user verifies it.
             </div>
             <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-              <Link to="/register" className="lp-btn">Try it on 20 orders, free <ArrowRight size={16} /></Link>
+              <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Try it on 20 orders, free'} <ArrowRight size={16} /></Link>
               <Link to="/pricing" className="lp-btn lp-ghost">See plan details</Link>
             </div>
           </div>

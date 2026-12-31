@@ -21,13 +21,13 @@ export const SEVERITY_COLOR: Record<string, string> = { CRITICAL: COLORS.rose, H
 export const CATEGORY_COLOR: Record<string, string> = { COMMERCIAL: COLORS.brand, TECHNICAL: COLORS.sky, OPERATIONAL: COLORS.amber, FINANCIAL: COLORS.emerald };
 
 export const chartTooltip = {
-  contentStyle: { borderRadius: 8, backgroundColor: 'var(--surface)', border: '1px solid var(--edge)', fontSize: 12, color: 'var(--ink)' },
+  contentStyle: { borderRadius: 8, backgroundColor: 'var(--surface)', border: '1px solid var(--edge)', fontSize: 14, color: 'var(--ink)' },
   labelStyle: { color: 'var(--ink)' },
   itemStyle: { color: 'var(--violet)' },
   cursor: { stroke: 'rgba(255,255,255,0.12)' },
 };
 
-export const axisTick = { fontSize: 11, fill: COLORS.axis };
+export const axisTick = { fontSize: 13, fill: COLORS.axis };
 
 export const shortMonth = (m: string) => {
   const [y, mm] = m.split('-');

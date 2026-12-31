@@ -176,7 +176,7 @@ export default function ProductDemo() {
           </button>
           {step < STEPS.length - 1
             ? <button type="button" className="lp-btn" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1].tab} <ArrowRight size={16} /></button>
-            : <Link to="/register" className="lp-btn">Try it on your own orders <ArrowRight size={16} /></Link>}
+            : <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Try it on your own orders'} <ArrowRight size={16} /></Link>}
         </div>
       </section>
 
@@ -184,9 +184,9 @@ export default function ProductDemo() {
         <Reveal>
           <div className="lp-wrap">
             <h2>Run it on your own orders</h2>
-            <p style={{ marginTop: 16, fontSize: 19 }}>Start with a free evaluation of 20 orders, or sign in if you already have an account.</p>
+            <p style={{ marginTop: 16, fontSize: 19 }}> {import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'This demonstration is restricted to the workspace owner.' : 'Start with a free evaluation of 20 orders, or sign in if you already have an account.'}</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link to="/register" className="lp-btn">Start free <ArrowRight size={16} /></Link>
+              <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
               <Link to="/login" className="lp-btn">Sign in</Link>
             </div>
           </div>

@@ -261,7 +261,7 @@ export default function Features() {
           <div className="lp-wrap">
             <h2>See it on your own orders</h2>
             <p style={{ marginTop: 16, fontSize: 19 }}>Upload one quotation and its purchase order; the first findings take minutes, not an ERP project.</p>
-            <Link to="/register" className="lp-btn">Start free <ArrowRight size={16} /></Link>
+            <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
           </div>
         </Reveal>
       </section>

@@ -5,6 +5,7 @@ import { Menu, X } from 'lucide-react';
 import '../../styles/landing.css';
 import '../../styles/night.css';
 
+const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
 const MENU: [string, string][] = [
   ['Product', '/features'], ['Industries', '/industries'], ['Pricing', '/pricing'], ['ROI calculator', '/roi-calculator'],
   ['Demo', '/demo'], ['FAQ', '/faq'], ['About', '/about'], ['Contact', '/contact'],
@@ -24,11 +25,11 @@ export default function PublicShell() {
           <nav className="lp-nav" aria-label="Marketing">
             <Logo />
             <div className="lp-links">
-              {MENU.map(([l, h]) => <NavLink key={h} to={h} className={({ isActive }) => (isActive ? 'active' : '')}>{l}</NavLink>)}
+              {MENU.filter(([, h]) => !restricted || h !== '/contact').map(([l, h]) => <NavLink key={h} to={h} className={({ isActive }) => (isActive ? 'active' : '')}>{l}</NavLink>)}
             </div>
             <div className="lp-right">
               <Link to="/login">Sign in</Link>
-              <Link to="/register" className="lp-btn">Start free</Link>
+              <Link to="/register" className="lp-btn">{restricted ? 'Access' : 'Start free'}</Link>
             </div>
             <button type="button" className="lp-burger" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? <X /> : <Menu />}
@@ -36,9 +37,9 @@ export default function PublicShell() {
           </nav>
           {open && (
             <nav className="lp-mobile">
-              {MENU.map(([l, h]) => <Link key={h} to={h}>{l}</Link>)}
+              {MENU.filter(([, h]) => !restricted || h !== '/contact').map(([l, h]) => <Link key={h} to={h}>{l}</Link>)}
               <Link to="/login">Sign in</Link>
-              <Link to="/register" className="lp-btn">Start free</Link>
+              <Link to="/register" className="lp-btn">{restricted ? 'Access' : 'Start free'}</Link>
             </nav>
           )}
         </div>
@@ -52,11 +53,11 @@ export default function PublicShell() {
             ['Legal', ['Privacy policy', '/privacy'], ['Terms & conditions', '/terms']]] as const).map(([title, ...links]) => (
               <div key={String(title)}>
                 <b>{title}</b>
-                <ul>{links.filter(([, h]) => import.meta.env.DEV || !h.startsWith("/api/")).map(([l, h]) => <li key={l}>{h.startsWith("/api/") ? <a href={h}>{l}</a> : <Link to={h}>{l}</Link>}</li>)}</ul>
+                <ul>{links.filter(([, h]) => (!restricted || h !== '/contact') && (import.meta.env.DEV || !h.startsWith("/api/"))).map(([l, h]) => <li key={l}>{h.startsWith("/api/") ? <a href={h}>{l}</a> : <Link to={h}>{l}</Link>}</li>)}</ul>
               </div>
             ))}
         </div>
-        <div className="lp-wrap lp-mut" style={{ borderTop: '1px solid var(--line)', paddingTop: 20, paddingBottom: 20, fontSize: 13 }}>
+        <div className="lp-wrap lp-mut" style={{ borderTop: '1px solid var(--line)', paddingTop: 20, paddingBottom: 20, fontSize: 14 }}>
           © {new Date().getFullYear()} RevCheck. All rights reserved.
         </div>
       </footer>

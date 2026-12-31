@@ -151,7 +151,7 @@ export default function RiskOverview() {
                       <BarChart data={stats.fields.slice(0, 10).map((f) => ({ label: fieldLabel(f.key), open: f.open, closed: f.closed, key: f.key }))} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} horizontal={false} />
                         <XAxis type="number" tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
-                        <YAxis type="category" dataKey="label" width={150} tick={{ ...axisTick, fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <YAxis type="category" dataKey="label" width={150} tick={{ ...axisTick, fill: 'var(--chart-axis)', fontSize: 13 }} axisLine={false} tickLine={false} />
                         <Tooltip {...chartTooltip} formatter={(v, n) => [fmtNum(Number(v)), n === 'open' ? 'Open findings' : 'Closed findings']} />
                         <Bar dataKey="open" stackId="a" fill={COLORS.brand} className="cursor-pointer" onClick={(p: { key?: string }) => { if (p.key) navigate(`/discrepancies?field=${p.key}`); }} />
                         <Bar dataKey="closed" stackId="a" fill={COLORS.slate} fillOpacity={0.5} />

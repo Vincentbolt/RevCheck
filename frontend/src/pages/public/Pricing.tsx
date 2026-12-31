@@ -99,7 +99,7 @@ export default function Pricing() {
                 <button type="button" aria-pressed={cur === 'USD'} onClick={() => setCur('USD')}>$ USD</button>
               </div>
             </div>
-            <p className="lp-mut" style={{ fontSize: 13, margin: 0 }}>Listed prices; taxes extra; annual billing available.</p>
+            <p className="lp-mut" style={{ fontSize: 14, margin: 0 }}>Listed prices; taxes extra; annual billing available.</p>
           </div>
         </Reveal>
 
@@ -134,7 +134,7 @@ export default function Pricing() {
                 <div style={{ marginTop: 'auto' }}>
                   {custom
                     ? <Link to="/contact" className="lp-btn lp-ghost" style={{ width: '100%' }}>Contact sales</Link>
-                    : <Link to="/register" className="lp-btn" style={{ width: '100%' }}>{free ? 'Start free' : `Start with ${p.name}`} <ArrowRight size={16} /></Link>}
+                    : <Link to="/register" className="lp-btn" style={{ width: '100%' }}>{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : free ? 'Start free' : `Start with ${p.name}`} <ArrowRight size={16} /></Link>}
                 </div>
               </div>
             );
@@ -199,7 +199,7 @@ export default function Pricing() {
         </Reveal>
         <Faq />
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 40 }}>
-          <Link to="/register" className="lp-btn">Start free <ArrowRight size={16} /></Link>
+          <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
           <Link to="/contact" className="lp-btn lp-ghost">Talk to sales</Link>
         </div>
       </section>

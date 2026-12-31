@@ -105,7 +105,7 @@ export default function ContactSales() {
               <p className="lp-help" style={{ marginTop: 16 }}>Prefer to evaluate first? <Link to="/register" style={{ color: 'var(--acc)', textDecoration: 'underline' }}>Start the free evaluation</Link> of 20 orders without contacting anyone.</p>
             </div>
             <div>
-              <pre className="lp-code" style={{ marginTop: 0, fontSize: 13, whiteSpace: 'pre-wrap' }}>{summary(submitted)}</pre>
+              <pre className="lp-code" style={{ marginTop: 0, fontSize: 14, whiteSpace: 'pre-wrap' }}>{summary(submitted)}</pre>
             </div>
           </div>
         ) : (

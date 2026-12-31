@@ -6,6 +6,7 @@ import {
   Bot, KeyRound, ScrollText, Eye, Webhook, Mail, Factory, Search, CheckCircle2, type LucideIcon,
 } from 'lucide-react';
 import { Reveal } from '../../components/motion';
+import { ChangeReview } from '../../components/ChangeReview';
 import { HomeWorkflow } from '../../components/HomeWorkflow';
 import '../../styles/home.css';
 
@@ -37,6 +38,7 @@ function Headline() {
 }
 
 export default function Landing() {
+  const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
   useEffect(() => { document.title = 'RevCheck — Order verification for manufacturers'; }, []);
   return (
     <div>
@@ -46,13 +48,15 @@ export default function Landing() {
           <Headline />
           <p>Compare each purchase order with the customer-accepted quote. Catch price gaps, track revisions and bill for extra work.</p>
           <div className="rc-actions">
-            <Link to="/register" className="lp-btn">Start for free <ArrowRight size={16}/></Link>
+            {restricted ? <a href="#change-review" className="lp-btn">Try AI review <ArrowRight size={16}/></a>
+              : <Link to="/register" className="lp-btn">Start for free <ArrowRight size={16}/></Link>}
             <Link to="/demo" className="lp-btn lp-ghost">View demo <ClipboardList size={16}/></Link>
-            <Link to="/contact">Talk to sales</Link>
+            {!restricted && <Link to="/contact">Talk to sales</Link>}
           </div>
         </div>
       </section>
       <div className="lp-wrap"><HomeWorkflow /></div>
+      <ChangeReview />
 
       <div className="lp-wrap" style={{ paddingTop: 64, paddingBottom: 32 }}>
         <p className="lp-mut text-center" style={{ marginBottom: 28 }}>Built for manufacturers, industrial suppliers and exporters in precision engineering, fabrication, machinery, electronics and automotive</p>
@@ -107,7 +111,7 @@ export default function Landing() {
           <div className="lp-wrap">
             <h2>Check your first order</h2>
             <p style={{ marginTop: 16, fontSize: 19 }}>Start with a quote and a customer PO.</p>
-            <Link to="/register" className="lp-btn">Get started for free <ArrowRight size={16} /></Link>
+            <Link to={restricted ? '/demo' : '/register'} className="lp-btn">{restricted ? 'Explore the demo' : 'Get started for free'} <ArrowRight size={16} /></Link>
           </div>
         </Reveal>
       </section>

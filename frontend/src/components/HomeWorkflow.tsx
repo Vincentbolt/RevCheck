@@ -13,6 +13,31 @@ const stages = [
   [Wallet,'Collection','Finance','Pending','Invoice sent to customer','Awaiting payment of ₹87,000'],
 ] as const;
 
+// A machined flange moves from drawing to inspection to completed part.
+function Workpiece({ step }: { step: number }) {
+  const machined = step >= 5;
+  return <svg viewBox="0 0 300 142" className="workpiece" aria-hidden="true">
+    <defs>
+      <linearGradient id="metal"><stop stopColor="#52458c"/><stop offset=".4" stopColor="#c3abff"/><stop offset=".7" stopColor="#7060bc"/><stop offset="1" stopColor="#30285e"/></linearGradient>
+      <pattern id="datum" width="40" height="20" patternUnits="userSpaceOnUse"><path d="M0 10 20 0 40 10 20 20Z" stroke="#afa2ff" strokeOpacity=".18" fill="none"/></pattern>
+    </defs>
+    <path fill="url(#datum)" d="M0 70 150 0 300 70 150 142Z"/>
+    <path d="M25 70H275M150 4V138" stroke="#8874d8" strokeDasharray="4 5"/>
+    <g key={machined ? 'finish' : 'blank'} className="part-lift">
+      <path d="M70 64v17a80 39 0 0 0 160 0V64" fill="url(#metal)"/>
+      <ellipse cx="150" cy="64" rx="80" ry="39" fill={machined ? '#a0ead8' : '#b9acff'} stroke="#f5f0ff"/>
+      <g transform="translate(150 64) scale(1 .49)" fill="#23194b">
+        {Array.from({length:8}, (_,i) => <circle key={i} transform={'rotate(' + 45*i + ')'} cx="62" r="6" stroke="white" strokeWidth="2"/>)}
+        <circle r="45" fill="none" stroke="#52458c"/>
+      </g>
+      <path d="M111 43v20a39 19 0 0 0 78 0V43" fill="url(#metal)"/>
+      <ellipse cx="150" cy="43" rx="39" ry="19" fill="#dad3ff" stroke="white"/>
+      <ellipse cx="150" cy="43" rx="23" ry="11" fill="#21194b"/>
+    </g>
+    {step >= 2 && step <= 5 && <path className="inspection" d="M47 69H253" stroke="#fff" strokeWidth="2"/>}
+  </svg>;
+}
+
 export function HomeWorkflow() {
   const [step, setStep] = useState(3);
   const [play, setPlay] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -25,15 +50,20 @@ export function HomeWorkflow() {
   }, [play]);
   const select = (i:number) => { setPlay(false); setStep((i + stages.length) % stages.length); };
   const [,name,ref,status,detail,total] = stages[step];
-  return <section className="rc-flow" aria-label="Interactive sample order">
-    <div className="rc-crumb"><GitBranch size={15}/> Sample order <ChevronRight size={13}/> PO-6107</div>
+  return <section className="rc-flow" data-playing={play} aria-label="Interactive sample order">
+    <div className="rc-crumb"><GitBranch size={15}/> Sample order · Machined flanges <ChevronRight size={13}/> PO-6107</div>
     <div className="rc-diagram">
-      {stages.map(([Icon,label,id,state],i) => <button type="button" key={label} aria-pressed={step===i} onClick={()=>select(i)}>
-        <Icon size={16}/><span>{label}<small>{id}</small></span><em>{state}</em>
+      <svg className="order-track" viewBox="0 0 300 300" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M50 50H250V150H50V250H250"/>
+        <path pathLength="8" strokeDasharray={step + ' 9'} d="M50 50H250V150H50V250H250"/>
+      </svg>
+      {stages.map(([Icon,label,id,state],i) => <button type="button" key={label} aria-label={(i+1) + ". " + label + ", " + id + ", " + state} aria-pressed={step===i} onClick={()=>select(i)}>
+        <span className="station"><Icon size={18}/>{i+1}</span><span>{label}<small>{id}</small></span><em>{state}</em>
       </button>)}
     </div>
     <div className="rc-log">
       <div><span>{name}</span><span>{status}</span></div>
+      <Workpiece step={step}/>
       <article key={step} aria-live={play ? 'off' : 'polite'}>
         <p>› {ref}</p><p>{detail}</p><strong>{total}</strong>
       </article>

@@ -31,7 +31,7 @@
 .lp-cells>div{background:var(--bg);padding:28px;transition:background .25s}.lp-cells>div:hover{background:var(--soft)}
 .lp-cells h3{margin:16px 0 10px}.lp-cells svg{color:var(--acc)}
 .lp-num{display:grid;place-items:center;width:32px;height:32px;background:var(--acc);color:#fff}
-.lp-code{margin-top:24px;border:1px solid var(--line);background:var(--soft);font:12px/2 "JetBrains Mono",monospace;padding:12px 14px;overflow-wrap:anywhere}
+.lp-code{margin-top:24px;border:1px solid var(--line);background:var(--soft);font:0.875rem/2 "JetBrains Mono",monospace;padding:12px 14px;overflow-wrap:anywhere}
 .lp-marquee{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
 .lp-marquee div{display:flex;width:max-content;animation:lp-scroll 30s linear infinite}
 .lp-marquee span{padding:0 36px;font-size:20px;font-weight:600;color:var(--mut);white-space:nowrap}
@@ -43,28 +43,28 @@
 .lp-foot li{margin-top:10px;color:var(--mut)}
 .lp-input{width:100%;border:1px solid var(--line);background:var(--soft);padding:12px 14px;font:inherit;font-size:15px;outline:none;transition:border-color .2s}
 .lp-input:focus{border-color:var(--acc)}
-.lp-table{width:100%;border-collapse:collapse;font-size:14px}.lp-table th{text-align:left;font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--line)}
+.lp-table{width:100%;border-collapse:collapse;font-size:14px}.lp-table th{text-align:left;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--line)}
 .lp-table td{padding:12px;border-bottom:1px solid var(--line)}
 .lp-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:24px}.lp-tabs button{padding:10px 14px;font-size:14px;font-weight:500;border-bottom:2px solid transparent;margin-bottom:-1px}
 .lp-tabs button[aria-selected=true]{border-color:var(--acc);color:var(--acc)}
 /* ── Public sub-pages: shared pieces (same language: ink canvas, hairlines, violet accent, zero radius) ── */
-.lp-kicker{font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--acc)}
+.lp-kicker{font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.14em;color:var(--acc)}
 .lp-kicker.mut{color:var(--mut)}
 .lp-sec{padding-top:88px;padding-bottom:88px;scroll-margin-top:64px}
 .lp-sec h2{max-width:860px}
 .lp-lead{margin-top:20px;font-size:19px;line-height:1.5;max-width:680px}
 .lp-subnav{position:sticky;top:64px;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
 .lp-subnav>div{display:flex;gap:4px;padding:10px 24px;width:max-content;min-width:100%}
-.lp-subnav a{padding:6px 12px;font:500 12px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);border:1px solid transparent;white-space:nowrap}
+.lp-subnav a{padding:6px 12px;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);border:1px solid transparent;white-space:nowrap}
 .lp-subnav a:hover{color:var(--fg);border-color:var(--line)}.lp-subnav a.on{color:var(--acc);border-color:var(--acc)}
-.lp-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:3px 8px;font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);white-space:nowrap}
+.lp-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);padding:3px 8px;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut);white-space:nowrap}
 .lp-badge.acc{border-color:var(--acc);color:var(--acc)}
 .lp-callout{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--soft);padding:16px 18px;font-size:14px;line-height:1.6;margin:24px 0}
 .lp-callout b{font-weight:600}
 /* pricing */
 .lp-toggle{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;margin-top:36px}
 .lp-toggle>div{display:flex;align-items:center;gap:12px}
-.lp-toggle span{font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+.lp-toggle span{font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
 .lp-seg{display:inline-flex;border:1px solid var(--line)}
 .lp-seg button{padding:9px 16px;font-size:14px;font-weight:500;color:var(--mut)}
 .lp-seg button+button{border-left:1px solid var(--line)}
@@ -89,7 +89,7 @@
 .lp-calc{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:1px;background:var(--line);border:1px solid var(--line);margin-top:40px}
 .lp-calc>div{background:var(--bg);padding:28px;min-width:0}
 .lp-field{display:grid;gap:8px;margin-bottom:20px}
-.lp-field label{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+.lp-field label{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
 .lp-field label b{color:var(--fg);font-weight:500;letter-spacing:0;text-transform:none;font-size:13px;font-family:inherit;white-space:nowrap}
 .lp-help{font-size:12.5px;color:var(--mut);line-height:1.5}
 .lp-err{font-size:12.5px;color:#ff99ae}
@@ -101,7 +101,7 @@
 .lp-range:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
 .lp-out{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
 .lp-out>div{background:var(--soft);padding:18px;min-width:0}
-.lp-out span{display:block;font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+.lp-out span{display:block;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
 .lp-out b{display:block;margin-top:10px;font-size:28px;font-weight:500;letter-spacing:-.02em;line-height:1.1;overflow-wrap:anywhere}
 .lp-out b.ok{color:var(--acc)}.lp-out b.bad{color:#ff99ae}
 .lp-out small{display:block;margin-top:8px;font-size:12.5px;color:var(--mut);line-height:1.5}
@@ -124,14 +124,14 @@ select.lp-input{appearance:none;padding-right:36px;background-image:linear-gradi
 .lp-prose h3{font-size:20px;margin:44px 0 8px}
 .lp-prose ul{list-style:disc;padding-left:20px;display:grid;gap:8px;margin-top:12px}
 .lp-prose li{color:var(--mut)}
-.lp .ph{background:var(--tint);color:var(--acc);padding:0 5px;font:13px/1.5 "JetBrains Mono",monospace}
+.lp .ph{background:var(--tint);color:var(--acc);padding:0 5px;font:0.875rem/1.5 "JetBrains Mono",monospace}
 .lp-prose a{color:var(--acc);text-decoration:underline}
 /* demo */
 .lp-steps{display:flex;gap:1px;background:var(--line);border:1px solid var(--line);margin-top:40px;overflow-x:auto}
 .lp-steps button{flex:1 0 auto;background:var(--bg);padding:14px 16px;text-align:left;min-width:170px;border:0}
 .lp-steps button:hover{background:var(--soft)}
 .lp-steps button[aria-current=step]{background:var(--soft);box-shadow:inset 0 3px 0 var(--acc)}
-.lp-steps button span{display:block;font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+.lp-steps button span{display:block;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
 .lp-steps button[aria-current=step] span{color:var(--acc)}
 .lp-steps button b{display:block;margin-top:6px;font-weight:500;font-size:14px}
 .lp-steps button.done span{color:var(--acc)}
@@ -144,7 +144,7 @@ select.lp-input{appearance:none;padding-right:36px;background-image:linear-gradi
 .lp-doc div{min-width:0;flex:1}.lp-doc p{font-size:14px;font-weight:500}.lp-doc small{font-size:12px;color:var(--mut)}
 .lp-kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
 .lp-kv>div{background:var(--bg);padding:14px;min-width:0}
-.lp-kv span{display:block;font:500 11px/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
+.lp-kv span{display:block;font:500 0.875rem/1.4 "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.12em;color:var(--mut)}
 .lp-kv b{display:block;margin-top:8px;font-size:20px;font-weight:500;letter-spacing:-.02em;overflow-wrap:anywhere}
 .lp-kv b.bad{color:#ff99ae}
 .lp-kv small{display:block;margin-top:4px;font-size:12.5px;color:var(--mut)}

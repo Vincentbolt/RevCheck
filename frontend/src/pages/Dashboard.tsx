@@ -173,7 +173,7 @@ export default function Dashboard() {
                     <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} dy={6} tickFormatter={shortMonth} />
                     <YAxis tick={axisTick} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => `${Math.round(Number(v))}%`} />
                     <Tooltip {...chartTooltip} formatter={(v) => [fmtPct(Number(v), 2), undefined]} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} iconType="plainline" />
+                    <Legend wrapperStyle={{ fontSize: 14 }} iconType="plainline" />
                     <Line type="monotone" dataKey="expected" name="Quoted margin" stroke={COLORS.slate} strokeWidth={2} dot={false} />
                     <Line type="monotone" dataKey="actual" name="Current margin" stroke={COLORS.brand} strokeWidth={2} dot={false} />
                   </LineChart>
@@ -200,7 +200,7 @@ export default function Dashboard() {
                   <BarChart data={d.discrepancyCategories} layout="vertical" margin={{ top: 4, right: 24, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} horizontal={false} />
                     <XAxis type="number" tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <YAxis type="category" dataKey="category" tick={{ ...axisTick, fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} width={96} tickFormatter={(v) => humanize(String(v))} />
+                    <YAxis type="category" dataKey="category" tick={{ ...axisTick, fill: 'var(--chart-axis)', fontSize: 13 }} axisLine={false} tickLine={false} width={108} tickFormatter={(v) => humanize(String(v))} />
                     <Tooltip {...chartTooltip} formatter={(v) => [fmtNum(Number(v)), 'Findings']} />
                     <Bar dataKey="count" radius={[0, 0, 0, 0]}>
                       {d.discrepancyCategories.map((c) => <Cell key={c.category} fill={CATEGORY_COLOR[c.category] ?? COLORS.slate} />)}
