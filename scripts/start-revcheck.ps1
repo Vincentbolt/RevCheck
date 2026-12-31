@@ -19,6 +19,15 @@ Get-Content ".env" | ForEach-Object {
   }
 }
 
+if (-not $PSBoundParameters.ContainsKey("ApiPort") -and $env:SERVER_PORT) {
+  $ApiPort = [int]$env:SERVER_PORT
+}
+$env:SERVER_PORT = "$ApiPort"
+$env:PORT = "$ApiPort"
+if ($PSBoundParameters.ContainsKey("WebPort")) {
+  $env:APP_BASE_URL = "http://localhost:$WebPort"
+  $env:CORS_ALLOWED_ORIGINS = "$env:APP_BASE_URL,http://127.0.0.1:$WebPort"
+}
 if (-not $SkipBuild) {
   Write-Host "[RevCheck] Building backend..." -ForegroundColor Cyan
   Push-Location backend
@@ -27,14 +36,18 @@ if (-not $SkipBuild) {
   Pop-Location
   Write-Host "[RevCheck] Installing web dependencies..." -ForegroundColor Cyan
   Push-Location frontend
-  if (-not (Test-Path "node_modules")) { & npm install }
+  & npm.cmd ci
+  if ($LASTEXITCODE -ne 0) { Pop-Location; throw "Dependency install failed" }
   Pop-Location
 }
 
+$jar = Join-Path $root 'backend\target\revcheck-backend.jar'
+$vite = Join-Path $root 'frontend\node_modules\vite\bin\vite.js'
+if (-not (Test-Path $jar) -or -not (Test-Path $vite)) { throw 'Run without -SkipBuild first.' }
 Write-Host "[RevCheck] Starting backend on http://localhost:$ApiPort ..." -ForegroundColor Cyan
-$backend = Start-Process -PassThru -WorkingDirectory "$root\backend" -FilePath "java" -ArgumentList "-jar","target\revcheck-backend.jar" -WindowStyle Normal
+$backend = Start-Process -PassThru -WorkingDirectory "$root\backend" -FilePath "java" -ArgumentList "-jar",('"' + $jar + '"') -WindowStyle Normal
 Write-Host "[RevCheck] Starting web app on http://localhost:$WebPort ..." -ForegroundColor Cyan
-$web = Start-Process -PassThru -WorkingDirectory "$root\frontend" -FilePath "npm" -ArgumentList "run","dev","--","--port","$WebPort" -WindowStyle Normal
+$web = Start-Process -PassThru -WorkingDirectory "$root\frontend" -FilePath "node" -ArgumentList ('"' + $vite + '"'),"--port","$WebPort" -WindowStyle Normal
 
 Set-Content -Path "$root\.revcheck-pids" -Value "$($backend.Id),$($web.Id)"
 Write-Host ""

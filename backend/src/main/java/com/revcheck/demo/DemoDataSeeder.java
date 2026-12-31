@@ -99,8 +99,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Value("${revcheck.demo.seed:true}") boolean seedEnabled;
     @Value("${revcheck.demo.generate-samples:true}") boolean generateSamples;
     @Value("${revcheck.demo.samples-dir:../sample-documents}") String samplesDir;
-    @Value("${revcheck.bootstrap.platform-admin-email:admin@revcheck.demo}") String adminEmail;
-    @Value("${revcheck.bootstrap.platform-admin-password:RevCheck@Admin2026}") String adminPassword;
+    @Value("${revcheck.bootstrap.platform-admin-email:}") String adminEmail;
+    @Value("${revcheck.bootstrap.platform-admin-password:}") String adminPassword;
 
     record OrgSpec(String name, String slug, String industry, String country, String currency, String tz, String city, int customers, int quotations, int verifiedOrders,
                    List<String[]> extraRoles) {}
@@ -121,10 +121,14 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private final org.springframework.transaction.support.TransactionTemplate tx;
 
+    @Value("${revcheck.bootstrap.enabled:false}") boolean bootstrapEnabled;
+
     @Override
     public void run(ApplicationArguments args) {
+        if (bootstrapEnabled || (seedEnabled && !adminEmail.isBlank() && !adminPassword.isBlank())) {
+            tx.executeWithoutResult(st -> bootstrapPlatformAdmin());
+        }
         if (!seedEnabled) { log.info("Demo seed disabled"); return; }
-        tx.executeWithoutResult(st -> bootstrapPlatformAdmin());
         if (organizations.findBySlug("ashoka-precision").isPresent()) { log.info("Demo organizations already present — skipping seed"); return; }
         long start = System.currentTimeMillis();
         AtomicInteger totals = new AtomicInteger();
@@ -133,7 +137,12 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private void bootstrapPlatformAdmin() {
-        if (users.findByEmailIgnoreCase(adminEmail).isPresent()) return;
+        var existing = users.findByEmailIgnoreCase(adminEmail);
+        if (existing.isPresent()) {
+            if (!existing.get().isPlatformAdmin()) throw new IllegalStateException("Administrator address already belongs to an ordinary account");
+            return;
+        }
+        if (adminEmail.isBlank() || adminPassword.isBlank()) throw new IllegalStateException("Set platform administrator credentials");
         User admin = new User();
         admin.setEmail(adminEmail.toLowerCase());
         admin.setName("RevCheck Platform Admin");
@@ -141,7 +150,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         admin.setPlatformAdmin(true);
         admin.setEmailVerifiedAt(Instant.now());
         users.save(admin);
-        log.info("Created platform administrator {}", adminEmail);
+        log.info("Created platform administrator");
     }
 
     // ───────────────────────── Organization seeding (each unit commits independently) ─────────────────────────

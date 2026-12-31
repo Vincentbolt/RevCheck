@@ -9,8 +9,9 @@ RUN mvn -B -q -DskipTests package
 # ─── Runtime stage ───────────────────────────────────────────────────────────
 FROM eclipse-temurin:21-jre
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends wget && rm -rf /var/lib/apt/lists/*
 RUN useradd -r -u 1001 revcheck && mkdir -p /app/data/documents && chown -R revcheck:revcheck /app
 COPY --from=build /build/target/revcheck-backend.jar app.jar
 USER revcheck
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=55", "-jar", "app.jar"]

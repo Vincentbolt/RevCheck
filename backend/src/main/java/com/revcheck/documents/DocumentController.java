@@ -87,6 +87,7 @@ public class DocumentController {
     public record DocumentView(Document document, List<ExtractionJob> jobs, List<ExtractedField> fields, String previewUrl) {}
 
     @GetMapping("/{id}/content")
+    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:documents:read')")
     public ResponseEntity<byte[]> content(@PathVariable UUID id, @RequestParam(required = false) Long exp, @RequestParam(required = false) String sig) {
         boolean signed = exp != null && sig != null && service.verifyLink(id, exp, sig);
         boolean authenticated = UserPrincipal.currentOrNull() != null;

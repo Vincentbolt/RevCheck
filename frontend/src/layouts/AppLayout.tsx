@@ -195,11 +195,11 @@ export default function AppLayout() {
         ))}
       </nav>
       <div className="border-t border-white/[0.07] py-2">
-        <button onClick={() => window.open('/api/docs-ui.html', '_blank')} title="API documentation"
+        {import.meta.env.DEV && <button onClick={() => window.open('/api/docs-ui.html', '_blank', 'noopener')} title="API documentation"
           className={`flex w-full items-center text-[13px] text-slate-400 transition hover:bg-white/[0.04] hover:text-slate-100 ${collapsed ? 'justify-center py-2' : 'gap-2.5 px-4 py-2'}`}>
           <LifeBuoy className="h-[16px] w-[16px] text-slate-500" />
           {!collapsed && 'API Docs'}
-        </button>
+        </button>}
         <button onClick={toggleCollapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className={`hidden lg:flex w-full items-center text-[13px] text-slate-400 transition hover:bg-white/[0.04] hover:text-slate-100 ${collapsed ? 'justify-center py-2' : 'gap-2.5 px-4 py-2'}`}>
           {collapsed ? <PanelLeftOpen className="h-[16px] w-[16px] text-slate-500" /> : <PanelLeftClose className="h-[16px] w-[16px] text-slate-500" />}

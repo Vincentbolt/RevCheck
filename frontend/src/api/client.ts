@@ -8,7 +8,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-const BASE = (import.meta as { env?: Record<string, string> }).env?.VITE_API_BASE_URL ?? '/api';
+const BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
 const TOKEN_KEY = 'revcheck.tokens';
 
 export interface Tokens { accessToken: string; refreshToken: string }

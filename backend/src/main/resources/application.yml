@@ -1,4 +1,6 @@
 spring:
+  autoconfigure:
+    exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   application:
     name: revcheck
   datasource:
@@ -40,7 +42,8 @@ spring:
       mail.smtp.timeout: 8000
       mail.smtp.writetimeout: 8000
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
+  forward-headers-strategy: none
   error:
     include-message: never
     include-stacktrace: never
@@ -83,9 +86,10 @@ revcheck:
     access-token-ttl-minutes: ${JWT_ACCESS_TTL_MINUTES:20}
     refresh-token-ttl-days: ${JWT_REFRESH_TTL_DAYS:30}
     issuer: revcheck
+    require-verification: ${REQUIRE_EMAIL_VERIFICATION:false}
     dev-endpoints-enabled: ${DEV_ENDPOINTS_ENABLED:true}
   email:
-    mode: ${EMAIL_MODE:log}            # log | smtp
+    mode: ${EMAIL_MODE:log}            # log | smtp | resend
     from: ${EMAIL_FROM:noreply@revcheck.local}
     notifications-enabled: ${EMAIL_NOTIFICATIONS:false}
   ai:
@@ -124,8 +128,9 @@ revcheck:
     generate-samples: ${DEMO_GENERATE_SAMPLES:true}
     samples-dir: ${DEMO_SAMPLES_DIR:../sample-documents}
   bootstrap:
-    platform-admin-email: ${PLATFORM_ADMIN_EMAIL:admin@revcheck.demo}
-    platform-admin-password: ${PLATFORM_ADMIN_PASSWORD:RevCheck@Admin2026}
+    enabled: ${BOOTSTRAP_ADMIN:false}
+    platform-admin-email: ${PLATFORM_ADMIN_EMAIL:}
+    platform-admin-password: ${PLATFORM_ADMIN_PASSWORD:}
 
 logging:
   level:

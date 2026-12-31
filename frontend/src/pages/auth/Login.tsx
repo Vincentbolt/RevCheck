@@ -4,14 +4,22 @@ import AuthShell from '../../components/AuthShell';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../stores/auth';
 import { Button, Input, useToast } from '../../components/ui';
-import { ApiRequestError, errorMessage } from '../../api/client';
+import { api, ApiRequestError, errorMessage } from '../../api/client';
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const { login, loading } = useAuth();
   const { push } = useToast();
-  const [email, setEmail] = useState('');
+  const pending = (location.state as { pendingEmail?: string } | null)?.pendingEmail;
+  const [email, setEmail] = useState(pending ?? '');
+  const [verify, setVerify] = useState(Boolean(pending));
+  const resend = async () => {
+    try {
+      await api.post('/auth/resend-verification', { email });
+      push('success', 'Check your inbox for a new verification link.');
+    } catch (err) { setError(errorMessage(err)); }
+  };
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [visible, setVisible] = useState(false);
@@ -29,6 +37,7 @@ export default function Login() {
       navigate(from ?? '/dashboard', { replace: true });
     } catch (err) {
       const msg = errorMessage(err, 'Login failed');
+      setVerify(err instanceof ApiRequestError && err.error.code === 'VERIFY_EMAIL');
       setError(msg);
     }
   };
@@ -63,18 +72,20 @@ export default function Login() {
             <Link to="/forgot-password" className="mt-3 inline-block text-[13px] text-slate-300 transition hover:text-white">Forgot password?</Link>
           </div>
           {error && <div role="alert" className="alert-danger">{error}</div>}
+          {verify && <div role="status" className="text-sm">Check your inbox and verify your email before signing in.{' '}
+            <button type="button" className="underline" onClick={resend}>Resend verification email</button>
+          </div>}
           <Button type="submit" loading={loading} className="h-12 w-full" size="lg">Sign in</Button>
           <p className="text-center text-[13px] text-slate-400">New to RevCheck? <Link to="/register" className="font-medium text-brand-300 hover:text-brand-200">Create an organization</Link></p>
         </form>
       )}
-      <details className="mt-8 text-center text-[13px] text-slate-400">
+      {import.meta.env.DEV && <details className="mt-8 text-center text-[13px] text-slate-400">
         <summary className="cursor-pointer list-none transition hover:text-white">Demonstration accounts</summary>
         <div className="pop mt-3 border border-[#4d4d4d] p-4 text-left text-[12.5px] leading-relaxed">
           <p>Password for all: <span className="font-mono text-slate-200">RevCheck@Demo2026</span></p>
           <p className="mt-2 font-mono text-[11px] text-slate-300">ashoka-precision.owner@revcheck.demo<br />ashoka-precision.sales.manager@revcheck.demo<br />ashoka-precision.finance.manager@revcheck.demo<br />ashoka-precision.quality.engineer@revcheck.demo<br />thames-fabrication.owner@revcheck.demo<br />gulf-machinery.owner@revcheck.demo</p>
-          <p className="mt-2 text-slate-500">Platform console: <span className="font-mono text-slate-300">admin@revcheck.demo / RevCheck@Admin2026</span></p>
         </div>
-      </details>
+      </details>}
     </AuthShell>
   );
 }

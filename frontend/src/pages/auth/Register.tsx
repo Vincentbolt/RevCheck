@@ -27,7 +27,10 @@ export default function Register() {
     if (Object.keys(errs).length) return;
     setLoading(true);
     try {
-      await register(form);
+      if (await register(form) === 'pending') {
+        navigate('/login', { replace: true, state: { pendingEmail: form.email } });
+        return;
+      }
       push('success', 'Organization created. Welcome to RevCheck.');
       navigate('/onboarding', { replace: true });
     } catch (err) {

@@ -45,6 +45,8 @@ public class AuthService {
     private String baseUrl;
     @Value("${revcheck.security.dev-endpoints-enabled:false}")
     private boolean devEndpoints;
+    @Value("${revcheck.security.require-verification:false}")
+    private boolean requireVerification;
 
     /** Short-lived tokens for the second MFA step (single-instance; moved to Redis when scaling out). */
     private final Map<String, PreMfa> preMfa = new ConcurrentHashMap<>();
@@ -53,7 +55,7 @@ public class AuthService {
     // ───────────────────────── Registration & verification ─────────────────────────
 
     @Transactional
-    public AuthDtos.AuthResponse register(String name, String emailRaw, String password, String companyName, String industry, String country, String currency) {
+    public AuthDtos.RegistrationResult register(String name, String emailRaw, String password, String companyName, String industry, String country, String currency) {
         String emailNorm = PasswordPolicy.normalizeEmail(emailRaw);
         PasswordPolicy.validate(password);
         if (users.existsByEmailIgnoreCase(emailNorm)) throw ApiException.conflict("EMAIL_IN_USE", "An account with this email already exists.");
@@ -85,6 +87,7 @@ public class AuthService {
         sendVerification(user);
         events.record(user.getId(), emailNorm, "REGISTER", true, null, "org " + org.getSlug());
         audit.log("USER_REGISTERED", "User", user.getId(), user.getName(), null, null);
+        if (requireVerification) return new AuthDtos.PendingVerification(true);
         return issue(user, org.getId(), Role.OWNER, "Registration", null);
     }
 
@@ -146,6 +149,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Incorrect email or password.");
         }
         if (!user.isActive()) throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_INACTIVE", "This account is deactivated.");
+        checkVerified(user);
         user.setFailedLoginCount(0);
         user.setLockedUntil(null);
 
@@ -159,9 +163,9 @@ public class AuthService {
                 events.record(user.getId(), emailNorm, "MFA_FAILED", false, ip, null);
                 throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_MFA", "The authentication code is incorrect.");
             }
-            return new AuthDtos.LoginResponse(false, null, issue(user, primaryMembership(user).getOrganizationId(), Role.valueOf(primaryMembership(user).getRole()), device, ip));
+            return new AuthDtos.LoginResponse(false, null, issuePrimary(user, device, ip));
         }
-        return new AuthDtos.LoginResponse(false, null, issue(user, primaryMembership(user).getOrganizationId(), Role.valueOf(primaryMembership(user).getRole()), device, ip));
+        return new AuthDtos.LoginResponse(false, null, issuePrimary(user, device, ip));
     }
 
     private AuthDtos.AuthResponse completeMfa(String mfaToken, String code, String device, String ip) {
@@ -174,6 +178,22 @@ public class AuthService {
         }
         preMfa.remove(mfaToken);
         events.record(user.getId(), user.getEmail(), "LOGIN", true, ip, "mfa");
+        return issuePrimary(user, device, ip);
+    }
+
+    private void checkVerified(User user) {
+        if (requireVerification && user.getEmail().toLowerCase(Locale.ROOT).endsWith("@revcheck.demo")) {
+            throw ApiException.forbidden("Local demonstration accounts are disabled.");
+        }
+        if (requireVerification && !user.isEmailVerified()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "VERIFY_EMAIL", "Verify your email before signing in.");
+        }
+    }
+
+    private AuthDtos.AuthResponse issuePrimary(User user, String device, String ip) {
+        if (!user.isActive()) throw ApiException.forbidden("Account inactive.");
+        checkVerified(user);
+        if (user.isPlatformAdmin()) return issue(user, null, Role.PLATFORM_ADMIN, device, ip);
         Membership pm = primaryMembership(user);
         return issue(user, pm.getOrganizationId(), Role.valueOf(pm.getRole()), device, ip);
     }
@@ -192,6 +212,12 @@ public class AuthService {
         if (!session.isActiveAt(Instant.now())) throw new ApiException(HttpStatus.UNAUTHORIZED, "SESSION_REVOKED", "Your session has ended. Please sign in.");
         User user = users.findById(session.getUserId()).orElseThrow(() -> ApiException.notFound("User"));
         if (!user.isActive()) throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_INACTIVE", "This account is deactivated.");
+        checkVerified(user);
+        if (session.getOrganizationId() == null) {
+            if (!user.isPlatformAdmin()) throw ApiException.forbidden("Platform access revoked.");
+            session.setRevokedAt(Instant.now());
+            return issue(user, null, Role.PLATFORM_ADMIN, device, ip);
+        }
         Membership membership = memberships.findByUserIdAndOrganizationId(user.getId(), session.getOrganizationId())
                 .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "NO_ORGANIZATION", "You are no longer a member of this organization."));
         if (!membership.isActive()) throw new ApiException(HttpStatus.FORBIDDEN, "MEMBERSHIP_INACTIVE", "Your membership is inactive.");

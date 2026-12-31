@@ -24,7 +24,7 @@ interface AuthState {
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   switchOrganization: (organizationId: string) => Promise<void>;
-  register: (payload: Record<string, string>) => Promise<void>;
+  register: (payload: Record<string, string>) => Promise<'pending' | 'ready'>;
 }
 
 export const useAuth = create<AuthState>((set) => ({
@@ -53,9 +53,11 @@ export const useAuth = create<AuthState>((set) => ({
   },
 
   register: async (payload) => {
-    const { data } = await api.post<{ accessToken: string; refreshToken: string; user: CurrentUser }>('/auth/register', payload);
+    const { data } = await api.post<{ accessToken: string; refreshToken: string; user: CurrentUser } | { verificationRequired: true }>('/auth/register', payload);
+    if ('verificationRequired' in data) return 'pending' as const;
     saveTokens({ accessToken: data.accessToken, refreshToken: data.refreshToken });
     set({ user: data.user });
+    return 'ready' as const;
   },
 
   logout: async () => {

@@ -52,7 +52,7 @@ export default function PublicShell() {
             ['Legal', ['Privacy policy', '/privacy'], ['Terms & conditions', '/terms']]] as const).map(([title, ...links]) => (
               <div key={String(title)}>
                 <b>{title}</b>
-                <ul>{links.map(([l, h]) => <li key={l}>{h.startsWith("/api/") ? <a href={h}>{l}</a> : <Link to={h}>{l}</Link>}</li>)}</ul>
+                <ul>{links.filter(([, h]) => import.meta.env.DEV || !h.startsWith("/api/")).map(([l, h]) => <li key={l}>{h.startsWith("/api/") ? <a href={h}>{l}</a> : <Link to={h}>{l}</Link>}</li>)}</ul>
               </div>
             ))}
         </div>

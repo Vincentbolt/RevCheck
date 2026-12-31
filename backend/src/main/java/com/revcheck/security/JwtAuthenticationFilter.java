@@ -54,7 +54,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     var authentication = new UsernamePasswordAuthenticationToken(principal, token, auth);
                     authentication.setDetails(new org.springframework.security.web.authentication.WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authentication);
-                    TenantContext.set(org);
+                    if (org != null) TenantContext.set(org);
                     session.setLastUsedAt(Instant.now());
                 }
             } catch (Exception ex) {

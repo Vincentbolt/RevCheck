@@ -19,8 +19,11 @@ public class S3Storage implements StorageService {
     private final String bucket;
 
     public S3Storage(@Value("${revcheck.storage.endpoint}") String endpoint, @Value("${revcheck.storage.access-key}") String accessKey,
-                     @Value("${revcheck.storage.secret-key}") String secretKey, @Value("${revcheck.storage.bucket:revcheck}") String bucket) {
-        this.client = MinioClient.builder().endpoint(endpoint).credentials(accessKey, secretKey).build();
+                     @Value("${revcheck.storage.secret-key}") String secretKey, @Value("${revcheck.storage.bucket:revcheck}") String bucket,
+                     @Value("${S3_REGION:}") String region) {
+        var builder = MinioClient.builder().endpoint(endpoint).credentials(accessKey, secretKey);
+        if (!region.isBlank()) builder.region(region);
+        this.client = builder.build();
         this.bucket = bucket;
     }
 

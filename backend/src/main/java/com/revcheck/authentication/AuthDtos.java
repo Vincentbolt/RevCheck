@@ -10,7 +10,9 @@ import java.util.UUID;
 public final class AuthDtos {
     private AuthDtos() {}
 
-    public record AuthResponse(String accessToken, String refreshToken, String accessExpiresAt, MeResponse user) {}
+    public sealed interface RegistrationResult permits AuthResponse, PendingVerification {}
+    public record PendingVerification(boolean verificationRequired) implements RegistrationResult {}
+    public record AuthResponse(String accessToken, String refreshToken, String accessExpiresAt, MeResponse user) implements RegistrationResult {}
 
     public record LoginResponse(boolean mfaRequired, String mfaToken, AuthResponse auth) {}
 
