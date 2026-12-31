@@ -69,14 +69,14 @@ export default function Login() {
                 {visible ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
-            <Link to="/forgot-password" className="mt-3 inline-block text-[13px] text-slate-300 transition hover:text-white">Forgot password?</Link>
+            {import.meta.env.VITE_PRIVATE_DEMO !== "true" && <Link to="/forgot-password" className="mt-3 inline-block text-[13px] text-slate-300 transition hover:text-white">Forgot password?</Link>}
           </div>
           {error && <div role="alert" className="alert-danger">{error}</div>}
           {verify && <div role="status" className="text-sm">Check your inbox and verify your email before signing in.{' '}
             <button type="button" className="underline" onClick={resend}>Resend verification email</button>
           </div>}
           <Button type="submit" loading={loading} className="h-12 w-full" size="lg">Sign in</Button>
-          <p className="text-center text-[13px] text-slate-400">New to RevCheck? <Link to="/register" className="font-medium text-brand-300 hover:text-brand-200">Create an organization</Link></p>
+          {import.meta.env.VITE_PRIVATE_DEMO !== "true" && <p className="text-center text-[13px] text-slate-400">New to RevCheck? <Link to="/register" className="font-medium text-brand-300 hover:text-brand-200">Create an organization</Link></p>}
         </form>
       )}
       {import.meta.env.DEV && <details className="mt-8 text-center text-[13px] text-slate-400">

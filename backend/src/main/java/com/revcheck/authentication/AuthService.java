@@ -56,6 +56,18 @@ public class AuthService {
 
     @Transactional
     public AuthDtos.RegistrationResult register(String name, String emailRaw, String password, String companyName, String industry, String country, String currency) {
+        return createOwner(name, emailRaw, password, companyName, industry, country, currency, false);
+    }
+
+    @Transactional
+    public void provisionDemoOwner(String email, String password) {
+        if (users.existsByEmailIgnoreCase(email)) return;
+        if (password.isBlank() || users.count() != 0) throw new IllegalStateException("Private demo requires a dedicated database and initial owner password");
+        createOwner("Demo Owner", email, password, "RevCheck Precision Works", "PRECISION_MANUFACTURING", "India", "INR", true);
+    }
+
+    private AuthDtos.RegistrationResult createOwner(String name, String emailRaw, String password, String companyName,
+                                                   String industry, String country, String currency, boolean privateOwner) {
         String emailNorm = PasswordPolicy.normalizeEmail(emailRaw);
         PasswordPolicy.validate(password);
         if (users.existsByEmailIgnoreCase(emailNorm)) throw ApiException.conflict("EMAIL_IN_USE", "An account with this email already exists.");
@@ -84,6 +96,10 @@ public class AuthService {
         memberships.save(m);
 
         subscriptions.ensureTrial(org);
+        if (privateOwner) {
+            user.setEmailVerifiedAt(Instant.now());
+            return new AuthDtos.PendingVerification(false);
+        }
         sendVerification(user);
         events.record(user.getId(), emailNorm, "REGISTER", true, null, "org " + org.getSlug());
         audit.log("USER_REGISTERED", "User", user.getId(), user.getName(), null, null);

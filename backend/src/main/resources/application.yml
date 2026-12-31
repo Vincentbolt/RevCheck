@@ -74,6 +74,7 @@ springdoc:
     operations-sorter: alpha
 
 revcheck:
+  private-demo: ${PRIVATE_DEMO:false}
   monitoring:
     expose-prometheus: ${MONITORING_EXPOSE_PROMETHEUS:false}
   app:

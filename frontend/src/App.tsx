@@ -95,13 +95,14 @@ export function App() {
     );
   }
 
+  const restricted = import.meta.env.VITE_PRIVATE_DEMO === "true";
   const home = user ? (user.isPlatformAdmin && !user.organizationId ? '/admin' : '/dashboard') : '/';
   return (
     <ToastProvider>
       <BrowserRouter>
         <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center"><Spinner /></div>}>
         <Routes>
-          <Route element={<PublicShell />}>
+          {!restricted && <Route element={<PublicShell />}>
             <Route path="/" element={user ? <Navigate to={home} replace /> : <Landing />} />
             <Route path="/pricing" element={<Pricing />} />
             <Route path="/roi-calculator" element={<RoiCalculator />} />
@@ -113,13 +114,16 @@ export function App() {
             <Route path="/faq" element={<Faq />} />
             <Route path="/privacy" element={<Legal kind="privacy" />} />
             <Route path="/terms" element={<Legal kind="terms" />} />
-          </Route>
+          </Route>}
+          {restricted && <Route path="/" element={<Navigate to={user ? home : '/login'} replace />} />}
           <Route path="/login" element={user ? <Navigate to={home} replace /> : <Login />} />
+          {!restricted && <>
           <Route path="/register" element={user ? <Navigate to={home} replace /> : <Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/accept-invitation" element={<AcceptInvitation />} />
+          </>}
 
           <Route element={user ? <AppLayout key={JSON.stringify([user.id, user.organizationId, user.role])} /> : <Navigate to="/login" replace />}>
             <Route path="/onboarding" element={<RequireAuth><Onboarding /></RequireAuth>} />

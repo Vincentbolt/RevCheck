@@ -33,6 +33,9 @@ public class SecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${revcheck.monitoring.expose-prometheus:false}")
     private boolean exposePrometheus;
 
+    @Value("${revcheck.private-demo:false}")
+    private boolean privateDemo;
+
     private String[] publicEndpoints() {
         List<String> endpoints = new java.util.ArrayList<>(List.of("/api/v1/auth/**", "/actuator/health", "/actuator/info", "/error"));
         if (exposePrometheus) endpoints.add("/actuator/prometheus");
@@ -58,14 +61,21 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .headers(h -> h.frameOptions(f -> f.sameOrigin()))
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/api/v1/public/sales-requests").permitAll()
+            .authorizeHttpRequests(auth -> {
+                if (privateDemo) {
+                    auth.requestMatchers("/api/v1/auth/register", "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+                            "/api/v1/auth/resend-verification", "/api/v1/auth/verify-email", "/api/v1/public/**",
+                            "/api/v1/webhooks/**", "/api/v1/platform/**").denyAll();
+                    auth.requestMatchers(HttpMethod.GET, "/", "/index.html", "/assets/**", "/favicon.svg",
+                            "/grain.svg", "/tally-invoice.csv", "/login", "/dashboard", "/workspace").permitAll();
+                }
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/public/sales-requests").permitAll()
                 .requestMatchers(publicEndpoints()).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/v1/webhooks/payments/**").permitAll()
                 .requestMatchers("/api/v1/platform/**").hasRole("PLATFORM_ADMIN")
-                .anyRequest().hasRole("ORG_MEMBER")
-            )
+                .anyRequest().hasRole("ORG_MEMBER");
+            })
             .exceptionHandling(eh -> eh
                 .authenticationEntryPoint((req, res, ex) -> writeError(res, HttpServletResponse.SC_UNAUTHORIZED, "UNAUTHORIZED", "Please sign in to continue."))
                 .accessDeniedHandler((req, res, ex) -> writeError(res, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Your role does not include the permission required for this action.")))

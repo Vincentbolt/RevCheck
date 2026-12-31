@@ -54,6 +54,7 @@ public class EmailService {
     }
 
     public void deliver(String to, String subject, String text, String replyTo, String id) {
+        if ("disabled".equalsIgnoreCase(mode)) throw new IllegalStateException("Email disabled in private demo");
         if ("resend".equalsIgnoreCase(mode)) {
             resend.send(from, to, subject, text, replyTo, id);
             return;

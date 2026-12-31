@@ -31,7 +31,21 @@ final class ProductionSettings {
         require(origin.equals(env.getProperty("revcheck.cors.allowed-origins")), "CORS_ALLOWED_ORIGINS");
         require("s3".equals(env.getProperty("revcheck.storage.type")), "STORAGE_TYPE");
         require(value(env, "revcheck.storage.endpoint").startsWith("https://"), "S3_ENDPOINT");
-        for (String key : List.of("S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "EMAIL_FROM", "SALES_INBOX")) value(env, key);
+        for (String key : List.of("S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY")) value(env, key);
+        if (env.getProperty("revcheck.private-demo", Boolean.class, false)) {
+            require("disabled".equals(env.getProperty("revcheck.email.mode")), "EMAIL_MODE");
+            require(!env.getProperty("revcheck.bootstrap.enabled", Boolean.class, false), "BOOTSTRAP_ADMIN");
+            String owner = value(env, "DEMO_OWNER_EMAIL");
+            require(owner.endsWith("@revcheck.invalid"), "DEMO_OWNER_EMAIL");
+            String password = env.getProperty("DEMO_OWNER_PASSWORD", "");
+            if (!password.isBlank()) {
+                require(password.length() >= 20 && password.length() <= 64, "DEMO_OWNER_PASSWORD");
+                PasswordPolicy.validate(password);
+            }
+            return;
+        }
+        value(env, "EMAIL_FROM");
+        value(env, "SALES_INBOX");
         String mode = value(env, "revcheck.email.mode");
         if ("resend".equals(mode)) value(env, "RESEND_API_KEY");
         else {
