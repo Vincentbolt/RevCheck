@@ -1,3 +1,4 @@
+import { OrderStory, ProductVideo } from '../../components/HomeShowcase';
 import { OrderMotif } from '../../components/OrderMotif';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -75,6 +76,8 @@ export default function Landing() {
         </div>
       </section>
 
+      <ProductVideo />
+
       <section className="order-band">
         <div className="lp-wrap">
           <div><h2>One order.<br/>Every revision.</h2>
@@ -93,6 +96,8 @@ export default function Landing() {
           </div>
         </Reveal>
       </section>
+
+      <OrderStory />
 
       <section id="security" className="lp-wrap" style={{ paddingTop: 112, paddingBottom: 112 }}>
         <Reveal><h2>Engineering you can audit</h2></Reveal>
