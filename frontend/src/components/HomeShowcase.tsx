@@ -1,10 +1,8 @@
 /// <reference types="vite/client" />
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight, ChevronLeft, ChevronRight, CircleAlert, ClipboardList, FileText,
-  GitPullRequestArrow, Pause, Play, Receipt, ScanLine, Wallet,
-} from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { Signals, Station } from './OrderFloor';
 import { useInView } from '../hooks/useScrollFx';
 import '../styles/home-showcase.css';
 
@@ -36,14 +34,15 @@ function DemoPoster() {
 }
 
 export function ProductVideo() {
+  const { ref, inView } = useInView<HTMLElement>();
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   return (
-    <section className="lp-wrap rc-showcase rc-video" aria-labelledby="demo-title">
+    <section ref={ref} data-entered={inView} className="lp-wrap rc-showcase rc-video" aria-labelledby="demo-title">
       <div>
         <h2 id="demo-title">See RevCheck in Action</h2>
-        <p className="lp-mut">Follow a machined part from quotation to invoice. See how your team can catch a lower PO price and bill for a new finish.</p>
-        <Link className="lp-btn" to="/login">Explore the live app <ArrowRight size={16} /></Link>
+        <p className="lp-mut">Discover how RevCheck simplifies commercial verification, identifies discrepancies, prevents revenue leakage, and gives manufacturers greater control over their order-to-payment workflow.</p>
+        <a className="lp-btn" href="https://revcheck-demo.onrender.com/">Explore Live RevCheck <ArrowRight size={16} /></a>
       </div>
       <div className="rc-screen">
         {failed ? <div role="status">Video unavailable. <Link to="/demo">Open the interactive walkthrough</Link></div>
@@ -56,13 +55,13 @@ export function ProductVideo() {
 }
 
 const stages = [
-  { icon: FileText, label: 'Quotation', title: 'Start with the agreed price', detail: 'The customer accepts a quote for 500 machined flanges at ₹150 each. This version becomes the reference for the order.', amount: '₹75,000', caption: 'Accepted quotation' },
-  { icon: ClipboardList, label: 'Purchase order', title: 'Read the customer’s PO', detail: 'The purchase order lists 500 flanges at ₹135 each. Review the extracted part number, quantity and rate against the original document.', amount: '₹67,500', caption: 'Customer order' },
-  { icon: ScanLine, label: 'Order verification', title: 'Compare each line', detail: 'RevCheck matches the part to the accepted quote and checks both quantity and price. A missing unit or a different rate needs review.', amount: '500 / 500', caption: 'Ordered / quoted units' },
-  { icon: CircleAlert, label: 'Discrepancy detection', title: 'Catch a ₹15 price gap', detail: 'The quantity matches, but the PO is ₹15 short per flange. Sales can ask for a correction before the shop starts work.', amount: '₹7,500', caption: 'Potential revenue leakage' },
-  { icon: GitPullRequestArrow, label: 'Change management', title: 'Price the extra work', detail: 'The customer confirms the ₹150 rate and requests a new finish. Record the extra cost and track approval of the finishing charge.', amount: '+₹12,000', caption: 'Approved finishing charge' },
-  { icon: Receipt, label: 'Invoice reconciliation', title: 'Check the final invoice', detail: 'Finance checks that the invoice includes both the ₹75,000 order and the approved ₹12,000 finish. A missing charge can be followed up.', amount: '₹87,000', caption: 'Reconciled before tax' },
-  { icon: Wallet, label: 'Payment tracking', title: 'Follow the balance to zero', detail: 'Record a ₹60,000 payment against the ₹87,000 invoice. Finance can see what remains outstanding and follow up with the customer.', amount: '₹27,000', caption: 'Remaining balance' },
+  { team: 'Sales', label: 'Quotation', title: 'Sales sets the agreed price', detail: 'The customer accepts 500 machined flanges at ₹150 each. RevCheck keeps the accepted quote as the reference.', amount: '₹75,000', caption: 'Accepted quotation' },
+  { team: 'Customer', label: 'Purchase Order', title: 'The customer sends a PO', detail: 'The order lists 500 flanges at ₹135 each. Sales confirms the extracted values against the customer’s document.', amount: '₹67,500', caption: 'Customer order' },
+  { team: 'RevCheck', label: 'Order Verification', title: 'Compare the PO with the quote', detail: 'RevCheck checks part numbers, quantities, rates and commercial terms. All 500 units match, but the price has changed.', amount: '500 / 500', caption: 'Units ordered / quoted' },
+  { team: 'Commercial', label: 'Discrepancy Detection', title: 'Flag the difference before production', detail: 'At ₹15 less per flange, the order could lose ₹7,500. The commercial team asks the customer to confirm the rate.', amount: '₹7,500', caption: 'Potential revenue leakage' },
+  { team: 'Production', label: 'Change Management', title: 'Include the new finish', detail: 'The customer confirms ₹150 per flange and requests a new finish. Production costs the change and sales records approval.', amount: '+₹12,000', caption: 'Approved finishing charge' },
+  { team: 'Finance', label: 'Invoice Reconciliation', title: 'Check for missing charges', detail: 'Finance reconciles the invoice against the corrected ₹75,000 order and the ₹12,000 finishing charge before sending it.', amount: '₹87,000', caption: 'Reconciled before tax' },
+  { team: 'Accounts', label: 'Payment Tracking', title: 'Follow up on the balance', detail: 'Accounts records a ₹60,000 payment against the ₹87,000 invoice. The remaining amount stays visible for follow-up.', amount: '₹27,000', caption: 'Outstanding balance' },
 ];
 
 export function OrderStory() {
@@ -72,12 +71,25 @@ export function OrderStory() {
   const stage = stages[index];
 
   useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const stop = () => { if (motion.matches) setRunning(false); };
+    motion.addEventListener('change', stop);
+    return () => motion.removeEventListener('change', stop);
+  }, []);
+
+  useEffect(() => {
     if (!running || !inView) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) setIndex(i => (i + 1) % stages.length);
     }, 6000);
     return () => window.clearInterval(timer);
   }, [running, inView]);
+
+  function togglePlayback() {
+    // The toolbar can be visible while the factory floor is still below the fold.
+    if (!running) ref.current?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    setRunning(!running);
+  }
 
   function select(i: number) {
     setRunning(false);
@@ -86,32 +98,37 @@ export function OrderStory() {
 
   return (
     <section className="lp-wrap rc-showcase" aria-labelledby="story-title">
-      <h2 id="story-title">Where does the margin go?</h2>
+      <h2 id="story-title">From Quotation to Payment. Every Detail Connected.</h2>
+      <p className="lp-mut rc-intro">RevCheck brings quotations, purchase orders, order verification, commercial changes, invoices, and payment tracking together into one connected workflow – helping manufacturers maintain accuracy and prevent revenue leakage.</p>
       <div ref={ref} className="rc-story" data-running={running && inView}>
         <div className="rc-story-bar">
           <span>Sample order · Machined flanges</span>
           <div>
             <button type="button" aria-label="Previous stage" onClick={() => select(index - 1)}><ChevronLeft /></button>
-            <button type="button" aria-label={running ? 'Pause story' : 'Play story'} onClick={() => setRunning(!running)}>{running ? <Pause /> : <Play />}</button>
+            <button type="button" aria-label={running ? 'Pause story' : 'Play story'} onClick={togglePlayback}>{running ? <Pause /> : <Play />}</button>
             <button type="button" aria-label="Next stage" onClick={() => select(index + 1)}><ChevronRight /></button>
           </div>
         </div>
-        <div className="rc-stages">
-          {stages.map(({ icon: Icon, label }, i) => (
-            <button type="button" key={label} aria-pressed={index === i} data-passed={index > i} onClick={() => select(i)}>
-              <span><Icon size={21} /></span>{label}
+        <div className="rc-floor" data-step={index}>
+          <Signals step={index} active={running && inView} />
+          {stages.map(({ label, team }, i) => (
+            <button type="button" key={label} className="rc-station" data-station={i}
+              aria-label={`${i + 1}. ${label}, ${team}`} aria-pressed={index === i}
+              title={stages[i].title} onClick={() => select(i)}>
+              <Station step={i} />
+              <span><b>{i + 1}</b>{label}</span>
+              <small>{team}</small>
             </button>
           ))}
         </div>
         <div aria-live={running ? 'off' : 'polite'} aria-atomic="true">
           <div className="rc-scene" key={index}>
             <div>
-              <small>0{index + 1} / 07 · {stage.label}</small>
+              <small>{stage.team} · {stage.label}</small>
               <h3>{stage.title}</h3>
               <p className="lp-mut">{stage.detail}</p>
             </div>
             <div className="rc-value">
-              <stage.icon size={30} aria-hidden="true" />
               <strong>{stage.amount}</strong>
               {stage.caption}
             </div>

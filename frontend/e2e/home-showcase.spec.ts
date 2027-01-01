@@ -6,8 +6,8 @@ for (const width of [320, 390, 768, 1363]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const demo = page.getByRole('region', { name: 'See RevCheck in Action' });
-    await expect(demo.getByRole('link', { name: 'Explore the live app' })).toHaveAttribute('href', '/login');
-    const story = page.getByRole('region', { name: 'Where does the margin go?' });
+    await expect(demo.getByRole('link', { name: 'Explore Live RevCheck' })).toHaveAttribute('href', 'https://revcheck-demo.onrender.com/');
+    const story = page.getByRole('region', { name: 'From Quotation to Payment. Every Detail Connected.' });
     await expect(story.getByRole('button', { name: 'Play story' })).toBeVisible();
     const stages = story.locator('button[aria-pressed]');
     await expect(stages).toHaveCount(7);
@@ -28,3 +28,21 @@ for (const width of [320, 390, 768, 1363]) {
     }
   });
 }
+
+test('The guided story advances, connects both documents and stops on selection', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/');
+  const story = page.locator('.rc-story');
+  await story.scrollIntoViewIfNeeded();
+  await expect(story.locator('.rc-wide .rc-packet')).toHaveCount(1);
+  await expect(story.getByRole('button', { name: /Purchase Order/ })).toHaveAttribute('aria-pressed', 'true', { timeout: 9000 });
+  await story.getByRole('button', { name: /Order Verification/ }).click();
+  await expect(story.locator('.rc-wide[data-lit=true]')).toHaveCount(2);
+  await expect(story.locator('.rc-packet')).toHaveCount(0);
+  await story.getByRole('button', { name: 'Play story' }).click();
+  await expect(story.locator('.rc-wide .rc-packet')).toHaveCount(2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(story.getByRole('button', { name: 'Play story' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
