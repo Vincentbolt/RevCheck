@@ -5,7 +5,7 @@ import { ArrowLeft, Check, X } from 'lucide-react';
 import { api } from '../../api/client';
 import { Button, PageHeader, SectionCard, StatusBadge, KeyValue, ErrorState, LoadingBlock, Modal, Field, Textarea, Input, Select, Tabs, Tab, Badge } from '../../components/ui';
 import { useAction } from '../../hooks/useAction';
-import { useAuth } from '../../stores/auth';
+import { can, useAuth } from '../../stores/auth';
 import { fmtDateTime, fmtMoney, fmtNum, humanize } from '../../lib/format';
 import { TRANSITIONS, FLOW } from './ChangeRequests';
 
@@ -28,7 +28,7 @@ export default function ChangeRequestDetail() {
   const [decisionNote, setDecisionNote] = useState('');
 
   const refresh = () => void q.refetch();
-  const act = useAction(async (a: { path: string; body?: unknown }) => api.post(`/change-requests/${id}/${a.path}`, a.body), { success: 'Change request updated', invalidate: ['change-request', 'change-requests', 'orders', 'recovery'] });
+  const act = useAction(async (a: { path: string; body?: unknown }) => api.post(`/change-requests/${id}/${a.path}`, a.body), { success: 'Change request updated', invalidate: ['change-request', 'change-requests', 'order', 'orders', 'dashboard', 'recovery'] });
 
   if (q.isLoading) return <LoadingBlock label="Loading change request" />;
   if (q.error || !q.data) return <ErrorState message={q.error?.message} onRetry={refresh} />;
@@ -42,18 +42,22 @@ export default function ChangeRequestDetail() {
         meta={<><StatusBadge status={r.status} />{order.data && <Link to={`/orders/${r.purchaseOrderId}`} className="text-[12.5px] text-brand-300 hover:text-brand-200">{order.data.data.order.number} · {order.data.data.customer.name}</Link>}</>}
         actions={canWrite && (r.status === 'COSTING_REQUIRED' || r.status === 'DETECTED' || r.status === 'UNDER_REVIEW') ? <Button onClick={() => setCosting({ open: true, items: q.data!.data.items.map((i) => ({ ...i })), proposedPrice: r.proposedPrice ? String(r.proposedPrice) : '', customerMessage: r.customerMessage ?? '' })}>Complete costing</Button> : undefined}
       />
-      <SectionCard className="mb-4" title="Lifecycle" subtitle="Thirteen states from detection to closure; every transition is recorded in the history below.">
+      <SectionCard className="mb-4" title="Lifecycle" subtitle="Approvals, invoices and payments update this history automatically.">
         <ol className="flex flex-wrap items-center gap-1.5">
           {FLOW.map((s, i) => { const idx = FLOW.indexOf(r.status); const offFlow = idx < 0; return (<li key={s} className={`flex items-center gap-1.5 ${offFlow || i > idx ? 'opacity-40' : ''}`}><span className={`h-2 w-2 ${!offFlow && i === idx ? 'bg-brand-400' : !offFlow && i < idx ? 'bg-emerald-400' : 'bg-slate-600'}`} /><span className="text-[11.5px] text-slate-300">{humanize(s)}</span>{i < FLOW.length - 1 && <span className="mx-1 h-px w-3 bg-white/10" />}</li>); })}
         </ol>
         {['REJECTED', 'COMMERCIALLY_WAIVED'].includes(r.status) && <p className="mt-2 text-[12px] text-slate-400">This request ended as <StatusBadge status={r.status} />.</p>}
+        {r.status === 'PENDING_INTERNAL_APPROVAL' && can(user?.permissions, 'approvals:read') &&
+          <Link className="mt-4 inline-block text-sm text-brand-300" to="/approvals">Review approval tasks →</Link>}
+        {['APPROVED','IMPLEMENTED','INVOICED','PARTIALLY_PAID'].includes(r.status) && can(user?.permissions, 'recovery:read') &&
+          <Link className="mt-4 inline-block text-sm text-brand-300" to="/invoices">Review invoices and payments →</Link>}
         {next.length > 0 && canWrite && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="text-[12px] text-slate-500">Move to:</span>
             {next.map((s) => <Button key={s} variant="secondary" size="sm" onClick={() => { setTransition(s); setNote(''); }}>{humanize(s)}</Button>)}
           </div>
         )}
-        {r.status === 'CUSTOMER_APPROVAL_PENDING' && canWrite && (
+        {r.status === 'CUSTOMER_APPROVAL_PENDING' && can(user?.permissions, 'changes:approve') && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">
             <span className="text-[12px] text-slate-500">Record customer decision:</span>
             <Button variant="success" size="sm" onClick={() => { setDecision('APPROVED'); setDecisionNote(''); }}><Check className="h-3.5 w-3.5" /> Approved by customer</Button>
@@ -105,13 +109,13 @@ export default function ChangeRequestDetail() {
         </SectionCard>
       )}
 
-      <Modal open={transition !== null} onClose={() => setTransition(null)} title={`Move to ${humanize(transition ?? '')}`} size="sm" footer={<><Button variant="secondary" onClick={() => setTransition(null)}>Cancel</Button><Button loading={act.loading} onClick={async () => { if (transition) await act.run({ path: 'transition', body: { to: transition, note } }); setTransition(null); }}>Confirm</Button></>}>
+      <Modal open={transition !== null} onClose={() => setTransition(null)} title={`Move to ${humanize(transition ?? '')}`} size="sm" footer={<><Button variant="secondary" onClick={() => setTransition(null)}>Cancel</Button><Button loading={act.loading} onClick={async () => { if (transition && await act.run({ path: 'transition', body: { to: transition, note } })) setTransition(null); }}>Confirm</Button></>}>
         <Field label="Note (optional)"><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reason for this transition" /></Field>
       </Modal>
-      <Modal open={decision !== null} onClose={() => setDecision(null)} title={`Record customer decision: ${humanize(decision ?? '')}`} size="sm" footer={<><Button variant="secondary" onClick={() => setDecision(null)}>Cancel</Button><Button variant={decision === 'REJECTED' ? 'danger' : 'success'} loading={act.loading} onClick={async () => { if (decision) await act.run({ path: 'customer-decision', body: { approved: decision === 'APPROVED', response: decisionNote, decision } }); setDecision(null); }}>Record decision</Button></>}>
+      <Modal open={decision !== null} onClose={() => setDecision(null)} title={`Record customer decision: ${humanize(decision ?? '')}`} size="sm" footer={<><Button variant="secondary" onClick={() => setDecision(null)}>Cancel</Button><Button variant={decision === 'REJECTED' ? 'danger' : 'success'} loading={act.loading} onClick={async () => { if (decision && await act.run({ path: 'customer-decision', body: { approved: decision === 'APPROVED', response: decisionNote, decision } })) setDecision(null); }}>Record decision</Button></>}>
         <Field label="Customer response / reference"><Textarea value={decisionNote} onChange={(e) => setDecisionNote(e.target.value)} placeholder="e.g. Approved by email on 14 Mar, reference PO amendment AM-12" /></Field>
       </Modal>
-      <Modal open={costing.open} onClose={() => setCosting({ ...costing, open: false })} title="Complete costing" size="lg" footer={<><Button variant="secondary" onClick={() => setCosting({ ...costing, open: false })}>Cancel</Button><Button loading={act.loading} disabled={!costing.proposedPrice} onClick={async () => { await act.run({ path: 'cost', body: { items: costing.items.map((i) => ({ category: i.category, description: i.description, quantity: i.quantity, unitCost: i.unitCost, chargePrice: i.chargePrice })), proposedPrice: costing.proposedPrice, customerMessage: costing.customerMessage } }); setCosting({ ...costing, open: false }); }}>Save costing & request approval</Button></>}>
+      <Modal open={costing.open} onClose={() => setCosting({ ...costing, open: false })} title="Complete costing" size="lg" footer={<><Button variant="secondary" onClick={() => setCosting({ ...costing, open: false })}>Cancel</Button><Button loading={act.loading} disabled={!costing.proposedPrice} onClick={async () => { if (await act.run({ path: 'cost', body: { items: costing.items.map((i) => ({ category: i.category, description: i.description, quantity: i.quantity, unitCost: i.unitCost, chargePrice: i.chargePrice })), proposedPrice: costing.proposedPrice, customerMessage: costing.customerMessage } })) setCosting({ ...costing, open: false }); }}>Save costing</Button></>}>
         <div className="space-y-2">
           {costing.items.map((i, idx) => (
             <div key={i.id ?? idx} className="grid grid-cols-[130px_1fr_80px_110px] gap-2">

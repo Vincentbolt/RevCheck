@@ -1,5 +1,5 @@
 import { professional } from '../../lib/plans';
-import { INDUSTRIES } from '../../lib/industries';
+import { SectorExplorer } from '../../components/SectorExplorer';
 import { OrderStory, ProductVideo } from '../../components/HomeShowcase';
 import { OrderMotif } from '../../components/OrderMotif';
 import { useEffect, useState } from 'react';
@@ -39,7 +39,6 @@ function Headline() {
     )}</span>)}</h1>;
 }
 
-const sectors = INDUSTRIES.map(([, label]) => label);
 
 export default function Landing() {
   const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
@@ -48,7 +47,7 @@ export default function Landing() {
     <div>
       <section className="rc-hero">
         <div className="lp-wrap">
-          <Link to="/demo" className="rc-kicker"><span /> Manufacturing order verification <ArrowRight size={14}/></Link>
+          <a href="#sectors" className="rc-kicker"><span /> Order verification across five industries <ArrowRight size={14}/></a>
           <Headline />
           <p>Compare each purchase order with the customer-accepted quote. Catch price gaps, track revisions and bill for extra work.</p>
           <Link to="/pricing" className="lp-mut">Professional · ₹{professional.inr.toLocaleString('en-IN')}/month · {professional.seats} users →</Link>
@@ -60,15 +59,10 @@ export default function Landing() {
           </div>
         </div>
       </section>
+      <SectorExplorer />
       <div className="lp-wrap"><HomeWorkflow /></div>
       <ChangeReview />
 
-      <div className="lp-wrap" style={{ paddingTop: 64, paddingBottom: 32 }}>
-        <p className="lp-mut text-center" style={{ marginBottom: 28 }}>Built for manufacturers, industrial suppliers and exporters in precision engineering, fabrication, machinery, electronics and automotive</p>
-        <div className="lp-marquee" aria-hidden="true">
-          <div>{[...sectors, ...sectors].map((n, i) => <span key={i}>{n}</span>)}</div>
-        </div>
-      </div>
 
       <section id="workflow" className="lp-wrap" style={{ paddingTop: 80 }}>
         <Reveal><h2>Read. Compare. Recover.</h2></Reveal>

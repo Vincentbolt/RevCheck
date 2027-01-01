@@ -3,9 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, FileSearch, GitPullRequestArrow, Receipt, ShieldCheck, Wallet, CheckSquare } from 'lucide-react';
 import { api } from '../../api/client';
-import { Button, PageHeader, SectionCard, KeyValue, StatusBadge, SeverityBadge, Tabs, Tab, ErrorState, LoadingBlock, ConfirmDialog, Badge, Select, Field, Modal } from '../../components/ui';
+import { Button, PageHeader, SectionCard, KeyValue, StatusBadge, SeverityBadge, Tabs, Tab, ErrorState, LoadingBlock, ConfirmDialog, Badge, Select, Field, Input, Modal } from '../../components/ui';
 import { useAction } from '../../hooks/useAction';
-import { useAuth } from '../../stores/auth';
+import { usePlanUsage } from '../../hooks/usePlanUsage';
+import { can, useAuth } from '../../stores/auth';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtPct, humanize } from '../../lib/format';
 import DiscrepancyDrawer from '../verification/DiscrepancyDrawer';
 
@@ -22,6 +23,12 @@ export default function OrderDetail() {
   const { user } = useAuth();
   const currency = user?.organization?.currency ?? 'INR';
   const canWrite = user?.permissions?.includes('*') || user?.permissions?.includes('orders:write');
+  const features = usePlanUsage()?.features;
+  const hasChanges = features?.includes('CHANGE_MANAGEMENT') && can(user?.permissions, 'changes:read');
+  const [invoiceTax, setInvoiceTax] = useState<string | null>(null);
+  const invoice = useAction(async (tax: string) =>
+    api.post<{id:string}>(`/invoices/from-order/${id}?taxAmount=${encodeURIComponent(tax)}`, {}),
+    { invalidate: ['invoices', 'dashboard', 'change-requests', 'recovery', 'order'] });
   const [tab, setTab] = useState('overview');
   const [openDisc, setOpenDisc] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | 'cancel'>(null);
@@ -32,11 +39,11 @@ export default function OrderDetail() {
   const q = useQuery({ queryKey: ['order', id], queryFn: () => api.get<Detail>(`/orders/${id}`) });
   const verification = useQuery({ queryKey: ['order', id, 'verification'], queryFn: () => api.get<Verification>(`/orders/${id}/verification`) });
   const documents = useQuery({ queryKey: ['order', id, 'documents'], queryFn: () => api.get<Array<{ id: string; name: string; originalFilename?: string; category: string; status: string; currentVersion: number }>>(`/orders/${id}/documents`) });
-  const changeRequests = useQuery({ queryKey: ['change-requests', 'order', id], queryFn: () => api.get<Array<{ id: string; number: string; title: string; status: string; additionalCost: number }>>('/change-requests', { purchaseOrderId: id, pageSize: 50 }) });
+  const changeRequests = useQuery({ queryKey: ['change-requests', 'order', id], enabled: !!hasChanges, queryFn: () => api.get<Array<{ id: string; number: string; title: string; status: string; additionalCost: number }>>('/change-requests', { purchaseOrderId: id, pageSize: 50 }) });
   const customerId = q.data?.data.customer.id;
   const quotations = useQuery({ queryKey: ['accepted-quotes', customerId], queryFn: () => api.get<Array<{id: string; number: string; version: number; currency: string}>>('/orders/accepted-quotes', { customerId }), enabled: linkOpen && !!customerId });
 
-  const refresh = () => { void q.refetch(); void verification.refetch(); void documents.refetch(); void changeRequests.refetch(); };
+  const refresh = () => { void q.refetch(); void verification.refetch(); void documents.refetch(); if (hasChanges) void changeRequests.refetch(); };
   const run = useAction(async (action: { path: string; body?: unknown }) => api.post(`/orders/${id}/${action.path}`, action.body), { success: 'Order updated', invalidate: ['orders', 'order', '/orders', 'dashboard', 'approvals'], onError: () => undefined });
 
   const act = async (path: string, body?: unknown) => {
@@ -90,7 +97,7 @@ export default function OrderDetail() {
           <Tab id="overview" label="Overview" />
           <Tab id="lines" label="Lines" count={d.lines.length} />
           <Tab id="verification" label="Verification" count={disc.length} />
-          <Tab id="changes" label="Change requests" count={changeRequests.data?.data.length ?? undefined} />
+          {hasChanges && <Tab id="changes" label="Change requests" count={changeRequests.data?.data.length ?? undefined} />}
           <Tab id="documents" label="Documents" count={documents.data?.data.length ?? undefined} />
           <Tab id="costs" label="Costs & profitability" />
         </Tabs>
@@ -241,8 +248,21 @@ export default function OrderDetail() {
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {canWrite && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) && <Link to={`/change-requests?new=1&order=${id}`}><Button variant="secondary"><GitPullRequestArrow className="h-4 w-4" /> Log a customer change</Button></Link>}
-        {canWrite && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) && <Button variant="secondary" loading={run.loading} onClick={async () => { const res = await api.post(`/invoices/from-order/${id}`, {}); if (res.data) navigate(`/invoices/${(res.data as { id: string }).id}`); }}><Receipt className="h-4 w-4" /> Create invoice from order</Button>}
+        {hasChanges && can(user?.permissions, 'changes:write') && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) &&
+          <Button variant="secondary" onClick={() => navigate(`/change-requests?new=1&order=${id}`)}><GitPullRequestArrow size={16}/> Log a customer change</Button>}
+        {features?.includes('RECOVERY') && can(user?.permissions, 'recovery:write') && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) &&
+          <Button variant="secondary" onClick={() => setInvoiceTax('')}><Receipt size={16}/> Create invoice from order</Button>}
+        <Modal open={invoiceTax !== null} onClose={() => setInvoiceTax(null)} title="Create invoice from order" size="sm"
+          footer={<Button disabled={!/^\d+(?:\.\d{1,2})?$/.test(invoiceTax ?? '')} loading={invoice.loading} onClick={async () => {
+            if (invoiceTax === null) return;
+            const result = await invoice.run(invoiceTax);
+            if (result) navigate('/invoices/' + result.id);
+          }}>Create invoice</Button>}>
+          <p className="mb-3 text-sm">Order {o.number} · {o.currency} · Tax rate {fmtNum(o.taxPct)}%. Include tax for remaining quantities and approved extras. Check earlier revisions before billing.</p>
+          <Field label="Confirmed invoice tax amount" required hint="Enter 0 only when no tax applies.">
+            <Input aria-label="Confirmed invoice tax amount" inputMode="decimal" value={invoiceTax ?? ''} onChange={e => setInvoiceTax(e.target.value)}/>
+          </Field>
+        </Modal>
         <Link to={`/orders/${id}/compare`}><Button variant="ghost">Open comparison workspace</Button></Link>
       </div>
 

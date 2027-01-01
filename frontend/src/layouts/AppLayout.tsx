@@ -111,7 +111,7 @@ export default function AppLayout() {
   const storedTitle = usePageTitle((s) => s.title);
   const isPlatform = Boolean(user?.isPlatformAdmin);
 
-  const [folded, setFolded] = useState<string[]>([]);
+  const [folded, setFolded] = useState<string[]>(['Verification', 'Changes & Recovery', 'Decisions', 'Workspace']);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railOnly, setCollapsed] = useState(() => localStorage.getItem('rc.sidebar') === 'collapsed');
   const collapsed = railOnly && !sidebarOpen;
@@ -127,7 +127,7 @@ export default function AppLayout() {
   const perms = user?.permissions ?? [];
   const industry = user?.organization?.industry;
   const features = usePlanUsage()?.features;
-  const nav = useMemo(() => NAV.filter((n) => !n.perm || can(perms, n.perm) || (n.perm === 'platform:admin' && isPlatform))
+  const nav = useMemo(() => NAV.filter((n) => n.perm === 'platform:admin' ? isPlatform : !n.perm || can(perms, n.perm))
     .filter(n => !features || !moduleFeature[n.to] || features.includes(moduleFeature[n.to]))
     .map(n => n.to === '/products' ? { ...n, label: profileFor(industry).product } : n), [perms, isPlatform, industry, features]);
   const activeGroup = nav.find(n => location.pathname === n.to || (n.to !== '/settings' && location.pathname.startsWith(n.to + '/')))?.group;
@@ -167,7 +167,7 @@ export default function AppLayout() {
     can(perms, 'orders:write') && { label: 'Purchase order', to: '/orders/new' },
     can(perms, 'documents:write') && { label: 'Upload document', to: '/documents?upload=1' },
     can(perms, 'customers:write') && { label: 'Customer', to: '/customers?new=1' },
-    can(perms, 'products:write') && { label: 'Product', to: '/products?new=1' },
+    can(perms, 'products:write') && { label: 'New · ' + profileFor(industry).product, to: '/products?new=1' },
     (!features || features.includes('CHANGE_MANAGEMENT')) && can(perms, 'changes:write') && { label: 'Change request', to: '/change-requests?new=1' },
   ].filter(Boolean) as Array<{ label: string; to: string }>;
 

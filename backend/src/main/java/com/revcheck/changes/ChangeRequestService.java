@@ -31,12 +31,8 @@ public class ChangeRequestService {
             Map.entry("DETECTED", Set.of("UNDER_REVIEW", "COSTING_REQUIRED", "REJECTED", "COMMERCIALLY_WAIVED")),
             Map.entry("UNDER_REVIEW", Set.of("COSTING_REQUIRED", "PENDING_INTERNAL_APPROVAL", "REJECTED", "COMMERCIALLY_WAIVED")),
             Map.entry("COSTING_REQUIRED", Set.of("PENDING_INTERNAL_APPROVAL", "REJECTED", "COMMERCIALLY_WAIVED")),
-            Map.entry("PENDING_INTERNAL_APPROVAL", Set.of("CUSTOMER_APPROVAL_PENDING", "REJECTED")),
-            Map.entry("CUSTOMER_APPROVAL_PENDING", Set.of("APPROVED", "REJECTED", "COMMERCIALLY_WAIVED")),
-            Map.entry("APPROVED", Set.of("IMPLEMENTED", "INVOICED")),
-            Map.entry("IMPLEMENTED", Set.of("INVOICED")),
-            Map.entry("INVOICED", Set.of("PARTIALLY_PAID", "PAID")),
-            Map.entry("PARTIALLY_PAID", Set.of("PAID")),
+            // Decisions, invoices and payments are recorded by their dedicated operations.
+            Map.entry("APPROVED", Set.of("IMPLEMENTED")),
             Map.entry("PAID", Set.of("CLOSED")),
             Map.entry("REJECTED", Set.of("CLOSED")),
             Map.entry("COMMERCIALLY_WAIVED", Set.of("CLOSED")),
@@ -57,7 +53,9 @@ public class ChangeRequestService {
     public record CreateRequest(UUID purchaseOrderId, String title, String description, String source, UUID sourceDocumentId, List<ItemInput> items,
                                 String affectedItems, Boolean requiresRevisedQuotation) {}
     public record Costing(List<ItemInput> items, BigDecimal proposedPrice, String customerMessage) {}
-    public record Decision(boolean approved, String response) {}
+    public record Decision(Boolean approved, String response, String decision) {
+        public Decision(boolean approved, String response) { this(approved, response, null); }
+    }
     public record Detail(ChangeRequest request, List<ChangeRequestItem> items, List<ChangeRequestHistory> history, List<Map<String, Object>> approvals) {}
 
     @Transactional
@@ -90,6 +88,7 @@ public class ChangeRequestService {
     public ChangeRequest transition(UUID id, String to, String note) {
         ChangeRequest cr = require(id);
         Set<String> allowed = TRANSITIONS.getOrDefault(cr.getStatus(), Set.of());
+        if (to == null || to.isBlank()) throw ApiException.badRequest("Choose a status.");
         if (!allowed.contains(to)) throw ApiException.conflict("INVALID_TRANSITION", "A change request cannot move from " + human(cr.getStatus()) + " to " + human(to) + ".");
         String from = cr.getStatus();
         cr.setStatus(to);
@@ -104,11 +103,6 @@ public class ChangeRequestService {
                 attrs.put("marginPct", marginPct(cr));
                 approvals.startFlow("CHANGE_REQUEST", cr.getId(), cr.getNumber() + " · " + cr.getTitle(), cr.getAdditionalCost(), attrs)
                         .ifPresentOrElse(f -> {}, () -> { cr.setStatus("CUSTOMER_APPROVAL_PENDING"); record(cr, "PENDING_INTERNAL_APPROVAL", "CUSTOMER_APPROVAL_PENDING", "No approval policy matched; routed to customer directly"); });
-            }
-            case "APPROVED" -> {
-                cr.setApprovedPrice(cr.getProposedPrice());
-                notifications.pushRoles(cr.getOrganizationId(), NotificationService.roles(Role.SALES_MANAGER, Role.PRODUCTION_MANAGER), "CHANGE_APPROVED",
-                        "Customer approved " + cr.getNumber(), "Approved additional charge " + cr.getApprovedPrice() + " " + cr.getCurrency() + ". Implement and invoice.", "/change-requests/" + cr.getId());
             }
             case "IMPLEMENTED" -> cr.setImplementedAt(Instant.now());
             default -> {}
@@ -138,6 +132,7 @@ public class ChangeRequestService {
     public ChangeRequest cost(UUID id, Costing c) {
         ChangeRequest cr = require(id);
         if (!Set.of("DETECTED", "UNDER_REVIEW", "COSTING_REQUIRED").contains(cr.getStatus())) throw ApiException.conflict("INVALID_TRANSITION", "Costing can only be entered while the request is not yet submitted for approval.");
+        if (c.proposedPrice() != null && c.proposedPrice().signum() < 0) throw ApiException.badRequest("Price cannot be negative.");
         applyItems(cr, c.items() == null ? List.of() : c.items());
         BigDecimal target = organizations.findById(cr.getOrganizationId()).map(o -> o.getDefaultProfitMarginPct()).orElse(new BigDecimal("15"));
         BigDecimal proposed = c.proposedPrice() != null && c.proposedPrice().signum() > 0 ? FinancialCalculator.money(c.proposedPrice())
@@ -153,15 +148,20 @@ public class ChangeRequestService {
     @Transactional
     public ChangeRequest customerDecision(UUID id, Decision d) {
         ChangeRequest cr = require(id);
-        if ("PENDING_INTERNAL_APPROVAL".equals(cr.getStatus()) && d.approved()) {
-            // Allowed shortcut for demo/small teams: internal approval can be bypassed only when no policy applies (handled in transition)
+        if (!"CUSTOMER_APPROVAL_PENDING".equals(cr.getStatus())) {
+            throw ApiException.conflict("INVALID_TRANSITION", "Complete internal review before recording the customer decision.");
         }
-        if (!"CUSTOMER_APPROVAL_PENDING".equals(cr.getStatus()) && !("PENDING_INTERNAL_APPROVAL".equals(cr.getStatus()) && !d.approved())) {
-            throw ApiException.conflict("INVALID_TRANSITION", "Record the internal approval outcome before the customer decision.");
+        boolean waived = "COMMERCIALLY_WAIVED".equals(d.decision());
+        if (d.approved() == null || (d.decision() != null &&
+                !(d.approved() ? "APPROVED".equals(d.decision()) : waived || "REJECTED".equals(d.decision())))) {
+            throw ApiException.badRequest("Choose a consistent customer decision.");
         }
         cr.setCustomerResponse(d.response());
         cr.setCustomerRespondedAt(Instant.now());
-        if (d.approved()) {
+        if (waived) {
+            cr.setStatus("COMMERCIALLY_WAIVED");
+            record(cr, "CUSTOMER_APPROVAL_PENDING", cr.getStatus(), d.response());
+        } else if (d.approved()) {
             cr.setApprovedPrice(cr.getProposedPrice());
             cr.setStatus("APPROVED");
             Map<String, Object> snap = new LinkedHashMap<>();
@@ -172,7 +172,7 @@ public class ChangeRequestService {
             cr.setStatus("REJECTED");
             record(cr, "CUSTOMER_APPROVAL_PENDING", "REJECTED", "Customer rejected: " + (d.response() == null ? "no reason given" : d.response()));
         }
-        audit.log(d.approved() ? "CHANGE_APPROVED_BY_CUSTOMER" : "CHANGE_REJECTED_BY_CUSTOMER", "ChangeRequest", cr.getId(), cr.getNumber(), null, null);
+        audit.log(waived ? "CHANGE_COMMERCIALLY_WAIVED" : d.approved() ? "CHANGE_APPROVED_BY_CUSTOMER" : "CHANGE_REJECTED_BY_CUSTOMER", "ChangeRequest", cr.getId(), cr.getNumber(), null, null);
         return cr;
     }
 
@@ -212,6 +212,10 @@ public class ChangeRequestService {
         int i = 0;
         for (ItemInput in : list) {
             if (in.description() == null || in.description().isBlank()) throw ApiException.badRequest("Each change item needs a description.");
+            if ((in.quantity() != null && in.quantity().signum() <= 0)
+                    || (in.unitCost() != null && in.unitCost().signum() < 0)
+                    || (in.chargePrice() != null && in.chargePrice().signum() < 0))
+                throw ApiException.badRequest("Enter a positive quantity and non-negative costs and charges.");
             ChangeRequestItem it = new ChangeRequestItem();
             it.setChangeRequestId(cr.getId());
             it.setCategory(in.category() == null ? "OTHER" : in.category().toUpperCase());

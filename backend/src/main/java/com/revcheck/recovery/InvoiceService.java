@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -57,6 +58,8 @@ public class InvoiceService {
         inv.setNumber(input.number() == null || input.number().isBlank() ? sequences.next(org, "INV") : input.number().trim());
         inv.setCurrency(input.currency() == null ? customer.getCurrency() : input.currency().toUpperCase());
         if (po != null && !inv.getCurrency().equals(po.getCurrency())) throw ApiException.badRequest("Order and invoice currencies must match.");
+        if (input.taxAmount() != null && (input.taxAmount().signum() < 0 || input.taxAmount().stripTrailingZeros().scale() > 2))
+            throw ApiException.badRequest("Enter a non-negative tax amount with at most two decimal places.");
         inv.setTaxAmount(FinancialCalculator.money(input.taxAmount()));
         inv.setIssuedAt(input.issuedAt() == null ? LocalDate.now() : input.issuedAt());
         inv.setDueDate(input.dueDate() == null ? LocalDate.now().plusDays(customer.getPaymentTermsDays()) : input.dueDate());
@@ -97,13 +100,33 @@ public class InvoiceService {
         return inv;
     }
 
+    // Invoice unit prices are net of both discounts. Never silently round a
+    // four-decimal rate into a different order total or discount approved extras.
+    private static BigDecimal netRate(PurchaseOrder po, PurchaseOrderLine line) {
+        return line.getUnitPrice().multiply(BigDecimal.ONE.subtract(line.getDiscountPct().movePointLeft(2)))
+                .multiply(BigDecimal.ONE.subtract(po.getDiscountPct().movePointLeft(2)))
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
     /** Creates an invoice for an order from its lines plus all approved (not yet invoiced) change requests. */
     @Transactional
     public Invoice createFromOrder(UUID purchaseOrderId, BigDecimal taxAmount, boolean includeApprovedChanges) {
-        PurchaseOrder po = orders.findById(purchaseOrderId).orElseThrow(() -> ApiException.notFound("Purchase order"));
+        PurchaseOrder po = orders.findByOrganizationIdAndId(UserPrincipal.current().organizationId(), purchaseOrderId).orElseThrow(() -> ApiException.notFound("Purchase order"));
+        if (!Set.of("APPROVED", "IN_PRODUCTION", "COMPLETED").contains(po.getStatus()))
+            throw ApiException.conflict("NOT_APPROVED", "Approve the purchase order before invoicing.");
+        if (taxAmount == null) throw ApiException.badRequest("Confirm invoice tax. Enter zero if no tax applies.");
+        Map<UUID, BigDecimal> billed = billedQuantities(po.getOrganizationId(), po.getId());
         List<ItemInput> lines = new ArrayList<>();
+        BigDecimal fullNet = BigDecimal.ZERO;
         for (PurchaseOrderLine l : poLines.findByPurchaseOrderIdOrderBySortOrderAsc(purchaseOrderId)) {
-            lines.add(new ItemInput(l.getDescription(), l.getQuantity(), l.getUnitPrice(), null, l.getId()));
+            BigDecimal rate = netRate(po, l);
+            BigDecimal fullLine = FinancialCalculator.lineRevenue(l.getQuantity(), rate, null);
+            fullNet = fullNet.add(fullLine);
+            BigDecimal remaining = l.getQuantity().subtract(billed.getOrDefault(l.getId(), BigDecimal.ZERO));
+            if (remaining.signum() > 0) lines.add(new ItemInput(l.getDescription(), remaining, rate, null, l.getId()));
+        }
+        if (!lines.isEmpty() && fullNet.compareTo(FinancialCalculator.lineRevenue(BigDecimal.ONE, po.getSubtotal(), po.getDiscountPct())) != 0) {
+            throw ApiException.conflict("REVIEW_DISCOUNT", "Rounding changes the discounted subtotal. Review the invoice manually.");
         }
         if (includeApprovedChanges) {
             for (ChangeRequest cr : changes.findByOrganizationIdAndPurchaseOrderId(po.getOrganizationId(), po.getId())) {
@@ -112,6 +135,7 @@ public class InvoiceService {
                 }
             }
         }
+        if (lines.isEmpty()) throw ApiException.conflict("ALREADY_BILLED", "There are no unbilled lines or approved extras on this order.");
         return create(new InvoiceInput(po.getCustomerId(), po.getId(), null, po.getCurrency(), taxAmount, null, null, lines));
     }
 
@@ -124,13 +148,14 @@ public class InvoiceService {
         Invoice inv = invoices.findById(invoiceId).orElseThrow(() -> ApiException.notFound("Invoice"));
         List<InvoiceItem> its = items.findByInvoiceIdOrderBySortOrderAsc(invoiceId);
         Map<UUID, BigDecimal> billed = billedQuantities(inv);
+        PurchaseOrder order = inv.getPurchaseOrderId() == null ? null : orders.findById(inv.getPurchaseOrderId()).orElse(null);
         for (InvoiceItem it : its) {
             if (placeholder(it)) continue;
             boolean matches = false;
             if (it.getPurchaseOrderLineId() != null) {
                 var line = poLines.findById(it.getPurchaseOrderLineId()).orElse(null);
                 matches = line != null && line.getPurchaseOrderId().equals(inv.getPurchaseOrderId())
-                        && line.getUnitPrice().compareTo(it.getUnitPrice()) == 0
+                        && order != null && netRate(order, line).compareTo(it.getUnitPrice()) == 0
                         && billed.getOrDefault(line.getId(), BigDecimal.ZERO).compareTo(line.getQuantity()) <= 0;
             } else if (it.getChangeRequestId() != null) {
                 var change = changes.findById(it.getChangeRequestId()).orElse(null);
@@ -228,9 +253,13 @@ public class InvoiceService {
     }
 
     private Map<UUID,BigDecimal> billedQuantities(Invoice invoice) {
+        return billedQuantities(invoice.getOrganizationId(), invoice.getPurchaseOrderId());
+    }
+
+    private Map<UUID,BigDecimal> billedQuantities(UUID organizationId, UUID orderId) {
         Map<UUID,BigDecimal> totals = new HashMap<>();
-        if (invoice.getPurchaseOrderId() == null) return totals;
-        for (Invoice related : invoices.findByOrganizationIdAndPurchaseOrderId(invoice.getOrganizationId(),invoice.getPurchaseOrderId())) {
+        if (orderId == null) return totals;
+        for (Invoice related : invoices.findByOrganizationIdAndPurchaseOrderId(organizationId, orderId)) {
             if ("CANCELLED".equals(related.getStatus())) continue;
             for (InvoiceItem line : items.findByInvoiceIdOrderBySortOrderAsc(related.getId())) {
                 if (line.getPurchaseOrderLineId() != null && !placeholder(line))

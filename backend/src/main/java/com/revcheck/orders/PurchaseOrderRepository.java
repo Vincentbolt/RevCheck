@@ -13,6 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface PurchaseOrderRepository extends JpaRepository<PurchaseOrder, UUID>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<PurchaseOrder> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<PurchaseOrder> findByOrganizationIdAndId(UUID organizationId, UUID id);
+
     Page<PurchaseOrder> findByOrganizationIdOrderByReceivedAtDesc(UUID org, Pageable pageable);
     Optional<PurchaseOrder> findByOrganizationIdAndCustomerIdAndNumberIgnoreCaseAndRevisionLabel(UUID org, UUID customerId, String number, String label);
     List<PurchaseOrder> findByOrganizationIdAndCustomerIdOrderByReceivedAtDesc(UUID org, UUID customerId);

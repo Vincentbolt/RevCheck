@@ -174,7 +174,7 @@ export function App() {
             <Route path="/settings/rules" element={<RequireAuth><RequireOrg><RulesSettings /></RequireOrg></RequireAuth>} />
             <Route path="/settings/profile" element={<RequireAuth><ProfileSettings /></RequireAuth>} />
             <Route path="/settings/subscription" element={<RequireAuth><RequireOrg><SubscriptionSettings /></RequireOrg></RequireAuth>} />
-            <Route path="/admin" element={<RequireAuth><AdminConsole /></RequireAuth>} />
+            <Route path="/admin" element={<RequireAuth>{user?.isPlatformAdmin ? <AdminConsole /> : <Navigate to="/dashboard" replace />}</RequireAuth>} />
             <Route path="*" element={<NotFound />} />
           </Route>
         </Routes>

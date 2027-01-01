@@ -386,7 +386,7 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private void seedInvoice(Ctx ctx, UUID id, int k) {
         PurchaseOrder po = orders.require(id);
-        var inv = invoices.createFromOrder(id, po.getTotal().multiply(new BigDecimal("0.18")), k % 3 != 0);
+        var inv = invoices.createFromOrder(id, po.getTotal().multiply(new BigDecimal("0.18")).setScale(2, RoundingMode.HALF_UP), k % 3 != 0);
         if (inv.balance().signum() <= 0) return;
         if (k % 4 == 0) invoices.recordPayment(inv.getId(), inv.balance(), "BANK_TRANSFER", "NEFT-" + (9000 + k));
         else if (k % 4 == 1) invoices.recordPayment(inv.getId(), inv.balance().multiply(new BigDecimal("0.5")).setScale(2, RoundingMode.HALF_UP), "BANK_TRANSFER", "NEFT-" + (9000 + k));
