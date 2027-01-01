@@ -19,12 +19,23 @@ for (const width of [320, 390, 768, 1363]) {
     }
     await story.getByRole('button', { name: 'Next stage' }).click();
     await expect(stages.first()).toHaveAttribute('aria-pressed', 'true');
-    const walkthrough = demo.getByRole('link', { name: 'Open interactive walkthrough' });
-    if (await walkthrough.count()) {
-      await walkthrough.click();
-      await expect(page).toHaveURL(/\/demo$/);
-    } else {
-      await expect(demo.getByRole('button', { name: 'Play product demo' })).toBeVisible();
+    for (const path of ['/', '/demo']) {
+      if (path !== '/') await page.goto(path);
+      const player = page.locator('.rc-screen');
+      await expect(player.locator('video')).toHaveCount(0);
+      await player.getByRole('button', { name: 'Play product demo' }).click();
+      await expect(page).toHaveURL(path);
+      const video = player.locator('video');
+      await expect(video).toBeVisible();
+      await expect.poll(() => video.evaluate(v => v.currentTime)).toBeGreaterThan(0);
+      await video.evaluate(v => {
+        v.pause();
+        v.currentTime = v.duration / 2;
+      });
+      await expect.poll(() => video.evaluate(v =>
+        v.controls && v.playsInline && v.paused && !v.seeking && !v.error && v.videoWidth > 0
+      )).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
   });
 }
