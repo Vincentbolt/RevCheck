@@ -2,7 +2,7 @@
 // on authored examples. Never include submitted notes in training or storage.
 const teams = [
   { name: 'Engineering', check: 'Compare the drawing revision, material and tolerances with the accepted quote before releasing work.',
-    examples: ['Change material grade to stainless steel', 'Revised drawing with tighter bore tolerance', 'New finish and additional zinc coating', 'Update dimensions and hole diameter', 'Replace aluminum with aluminium alloy', 'Add plating and surface treatment', 'Revise machining specification and thickness'] },
+    examples: ['Revised artwork and board grade', 'Fabric weight and tech pack revision', 'Copper conductors voltage rating specification', 'OEM part revision tooling specification', 'Change material grade to stainless steel', 'Revised drawing with tighter bore tolerance', 'New finish and additional zinc coating', 'Update dimensions and hole diameter', 'Replace aluminum with aluminium alloy', 'Add plating and surface treatment', 'Revise machining specification and thickness'] },
   { name: 'Planning', check: 'Confirm available capacity, stock and freight cost before promising a new delivery date.',
     examples: ['Move delivery date forward', 'Expedite shipment by Friday', 'Split dispatch into two batches', 'Rush order needs earlier shipping', 'Delay delivery until next month', 'Shorten lead time for urgent production', 'Ship remaining units next week'] },
   { name: 'Commercial', check: 'Check the accepted unit rate and quantity, then record any price difference for approval.',
@@ -24,6 +24,7 @@ const model = teams.map(({name, check, examples}) => {
 });
 
 export function reviewChange(text: string) {
+  if (/\b(no|not|never|without|cancel|ignore|unless|unchanged|don['’]t)\b/i.test(text)) return null;
   const tokens = [...new Set(words(text.slice(0, 1500)))].filter(w => vocabulary.has(w));
   if (tokens.length < 2) return null;
   const [best, second] = model.map(team => ({

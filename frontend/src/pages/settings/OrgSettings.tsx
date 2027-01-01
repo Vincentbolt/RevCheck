@@ -1,3 +1,4 @@
+import { choices } from '../../lib/industries';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -21,12 +22,6 @@ interface OrgUpdate {
 }
 interface Usage { period: string; ordersUsed: number; ordersIncluded: number; plan: string; utilizationPct: number | null }
 
-const INDUSTRIES: Array<[string, string]> = [
-  ['PRECISION_MANUFACTURING', 'Precision manufacturing'], ['METAL_FABRICATION', 'Metal fabrication'], ['INDUSTRIAL_MACHINERY', 'Industrial machinery'],
-  ['ELECTRICAL_COMPONENTS', 'Electrical components'], ['AUTOMOTIVE_COMPONENTS', 'Automotive components'], ['ELECTRONICS_MANUFACTURING', 'Electronics manufacturing'],
-  ['INDUSTRIAL_DISTRIBUTION', 'Industrial distribution'], ['TEXTILE_EXPORTERS', 'Textile exporters'], ['PACKAGING_MANUFACTURERS', 'Packaging manufacturers'],
-  ['FURNITURE_MANUFACTURING', 'Furniture manufacturing'],
-];
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'];
 const TIMEZONES = [
   'Asia/Kolkata', 'Asia/Dubai', 'Asia/Singapore', 'Asia/Tokyo', 'Asia/Shanghai', 'Asia/Ho_Chi_Minh', 'Asia/Bangkok', 'Asia/Jakarta',
@@ -157,7 +152,7 @@ function OrgForm({ org, writable }: { org: Organization; writable: boolean }) {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Field label="Organisation name" required error={errors.name}><Input {...inputProps('name')} autoComplete="organization" /></Field>
           <Field label="URL identifier" hint="Fixed when the organisation was created."><Input value={org.slug} disabled className="font-mono text-[12.5px]" readOnly /></Field>
-          <Field label="Industry" hint="Determines which rule template fits best."><Select {...inputProps('industry')}>{INDUSTRIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
+          <Field label="Industry" hint="Updates labels, reports and default tolerances. Saved rules take precedence."><Select {...inputProps('industry')}>{choices(org.industry).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></Field>
           <Field label="Country"><Input {...inputProps('country')} autoComplete="country-name" /></Field>
         </div>
       </SectionCard>

@@ -1,3 +1,5 @@
+import { usePlanUsage } from '../hooks/usePlanUsage';
+import { profileFor } from '../lib/industries';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -40,6 +42,8 @@ export default function Dashboard() {
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const usage = usePlanUsage();
+  const sector = profileFor(user?.organization?.industry);
   const currency = user?.organization?.currency ?? 'INR';
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<DashboardData>('/dashboard') });
   const d = q.data?.data;
@@ -55,8 +59,8 @@ export default function Dashboard() {
   return (
     <div className="desk">
       <PageHeader
-        title="Executive Dashboard"
-        subtitle={user?.organization ? `${user.organization.name} · Order overview in ${currency} · No currency conversion` : undefined}
+        title={sector.name + " dashboard"}
+        subtitle={user?.organization ? `${user.organization.name} · ${currency} · No currency conversion` : undefined}
         actions={(
           <>
             {can(user?.permissions, 'documents:write') && <Button variant="secondary" onClick={()=>navigate('/documents?upload=1')}><FileSearch size={16}/> Upload documents</Button>}
@@ -65,6 +69,17 @@ export default function Dashboard() {
         )}
       />
 
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-500/20 px-4 py-3 text-sm">
+        <div>
+          <p>{sector.check}</p>
+          {usage?.plan && can(user?.permissions, 'subscription:read') && (
+            <Link className="mt-1 inline-block text-xs text-slate-400 hover:underline" to="/settings/subscription">
+              {humanize(usage.plan)} · {usage.ordersUsed}{usage.ordersIncluded ? ' / ' + usage.ordersIncluded : ''} orders {usage.period === 'TOTAL' ? 'in evaluation' : 'this month'} · Manage plan
+            </Link>
+          )}
+        </div>
+        {can(user?.permissions, 'reports:read') && <button className="font-medium underline" onClick={() => navigate('/reports?view=' + sector.report)}>{sector.insight} →</button>}
+      </div>
       {q.error ? <ErrorState message={q.error.message} onRetry={() => void q.refetch()} /> : !d ? <SkeletonCards count={4} /> : (
         <>
           {/* ── KPI grid ────────────────────────────────────────────────── */}

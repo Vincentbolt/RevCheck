@@ -92,7 +92,7 @@ const TERMS = [
     </>) },
   { id: 'plans', title: '8. Plans, payment and taxes', body: (
     <>
-      <p>Plans, order volumes and list prices are shown on the pricing page. Listed prices are exclusive of taxes, which are payable by you where applicable. Order volumes are counted per calendar month; there are no overage charges, and further orders require an upgraded plan. Annual billing is available on request. Enterprise plans are provisioned by us under a separate agreement. {PH('Cancellation and refund policy')}</p>
+      <p>Plans, order volumes and list prices are shown on the pricing page. Listed prices are exclusive of taxes, which are payable by you where applicable. Order volumes are counted per calendar month; there are no overage charges, and further orders require an upgraded plan. Annual billing includes a 15% discount on twelve monthly fees. Paid plan changes start at renewal. Enterprise plans are provisioned by us under a separate agreement. {PH('Cancellation and refund policy')}</p>
     </>) },
   { id: 'availability', title: '9. Availability', body: (
     <>

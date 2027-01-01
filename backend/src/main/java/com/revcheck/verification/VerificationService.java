@@ -73,7 +73,16 @@ public class VerificationService {
         Map<UUID, OrderLineCost> cm = new HashMap<>();
         for (OrderLineCost c : costs.findByPurchaseOrderLineIdIn(pl.stream().map(PurchaseOrderLine::getId).toList())) cm.put(c.getPurchaseOrderLineId(), c);
         Map<String, BusinessRule> ruleMap = new HashMap<>();
-        for (BusinessRule r : rules.findByOrganizationIdAndIsActiveTrue(org)) ruleMap.put(r.getCode(), r);
+        for (BusinessRule r : rules.findByOrganizationIdOrderByCategoryAscCodeAsc(org)) ruleMap.put(r.getCode(), r);
+        // A transient default adapts immediately, without rewriting any organisation overrides.
+        ruleMap.computeIfAbsent("PRICE_VARIANCE", code -> {
+            String industry = organizations.findById(org).map(o -> o.getIndustry()).orElse("");
+            BusinessRule rule = new BusinessRule();
+            rule.setActive(true);
+            rule.setSeverity("CRITICAL");
+            rule.setTolerancePct(BusinessRuleService.industryTolerance(industry, code, new BigDecimal("0.5")));
+            return rule;
+        });
         Map<UUID, Material> mat = new HashMap<>();
         materials.findByOrganizationId(org).forEach(m -> mat.put(m.getId(), m));
         Map<UUID, Product> prod = new HashMap<>();

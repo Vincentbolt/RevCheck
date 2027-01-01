@@ -1,3 +1,4 @@
+import { PLANS, cyclePrice } from '../../lib/plans';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calculator, Check, Minus, Plus } from 'lucide-react';
@@ -9,14 +10,6 @@ type Billing = 'monthly' | 'annual';
 
 interface Plan { code: Code; name: string; inr: number; usd: number; features: string[] }
 
-/** Plans exactly as seeded in V3__subscription_integrations_admin.sql: names, list prices, order volumes and feature lines. */
-const PLANS: Plan[] = [
-  { code: 'FREE', name: 'Free evaluation', inr: 0, usd: 0, features: ['20 evaluation orders in total', 'Document upload and extraction', 'Quote-to-PO verification', 'Financial exposure calculation', 'Email support'] },
-  { code: 'STARTER', name: 'Starter', inr: 4999, usd: 99, features: ['100 orders per month', 'Everything in Free evaluation', 'Change request management', 'Approval workflows', 'CSV and PDF reports', 'Standard support'] },
-  { code: 'PROFESSIONAL', name: 'Professional', inr: 12999, usd: 249, features: ['500 orders per month', 'Everything in Starter', 'Invoice reconciliation and revenue recovery', 'Webhooks and REST API', 'Customer-specific business rules', 'ROI dashboard', 'Priority support'] },
-  { code: 'BUSINESS', name: 'Business', inr: 29999, usd: 599, features: ['2,000 orders per month', 'Everything in Professional', 'RevCheck Copilot assistant', 'Scheduled reports', 'Organization-level reporting', 'Dedicated onboarding'] },
-  { code: 'ENTERPRISE', name: 'Enterprise', inr: 0, usd: 0, features: ['Unlimited orders', 'Everything in Business', 'ERP connector setup by agreement', 'Custom rule packages', 'Audit exports and identity requirements review', 'SLA and dedicated success manager'] },
-];
 const PARENT: Record<Code, Code | null> = { FREE: null, STARTER: 'FREE', PROFESSIONAL: 'STARTER', BUSINESS: 'PROFESSIONAL', ENTERPRISE: 'BUSINESS' };
 const SUPPORT = new Set(['Email support', 'Standard support', 'Priority support', 'SLA and dedicated success manager']);
 const ORDERS_LINE = /^(20 evaluation|100 orders|500 orders|2,000 orders|Unlimited orders)/;
@@ -45,13 +38,13 @@ const FAQ = [
   ['What counts as an order?',
     'Each purchase order you bring into RevCheck for analysis counts as one order. Paid plans include their order volume per calendar month; the Free evaluation counts its 20 orders in total rather than per month.'],
   ['What happens when I reach my plan\'s order volume?',
-    'Analysing further orders is paused until the plan is upgraded. There are no per-order overage charges; the next order simply needs a plan with a larger volume.'],
+    'Paid order allowances reset each calendar month. Plan changes start at renewal. There are no per-order overage charges; the next order simply needs a plan with a larger volume.'],
   ['How does annual billing work?',
     'Annual prepayment takes 15% off twelve monthly fees. Order allowances still apply each month. Taxes and any additional discounts are calculated separately.'],
   ['Do the prices include taxes?',
     'No. These are listed prices; taxes extra. The India (₹) and international (US$) prices are regional list prices, not currency conversions.'],
   ['Can I change or cancel my plan later?',
-    'Yes. Paid plans can be changed from the subscription settings in the app, and a subscription can be cancelled to end at the close of the current period. Enterprise plans are provisioned by the RevCheck team, so contact sales for that tier.'],
+    'Yes. Paid plan and billing cycle changes take effect at renewal, and a subscription can be cancelled to end at the close of the current period. Enterprise plans are provisioned by the RevCheck team, so contact sales for that tier.'],
 ];
 
 function Faq() {
@@ -75,7 +68,7 @@ export default function Pricing() {
   const [cur, setCur] = useState<Currency>('INR');
   useEffect(() => { document.title = 'Pricing — RevCheck'; }, []);
   const money = (n: number) => new Intl.NumberFormat(cur === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n);
-  const listPrice = (p: Plan) => (cur === 'INR' ? p.inr : p.usd) * (billing === 'annual' ? 12 * 0.85 : 1);
+  const listPrice = (p: Plan) => cyclePrice(cur === 'INR' ? p.inr : p.usd, billing === 'annual');
 
   return (
     <div>
@@ -83,7 +76,7 @@ export default function Pricing() {
         <Reveal>
           <p className="lp-kicker">Pricing</p>
           <h1 style={{ fontSize: 'clamp(36px,5vw,64px)' }}>Published plans, priced by order volume</h1>
-          <p className="lp-lead">Start with a free evaluation of 20 orders. Move to a paid plan when your order volume or your needs — change management, invoice reconciliation, integrations — grow into it.</p>
+          <p className="lp-lead">Start with a 30-day evaluation of 20 orders. Move to a paid plan when your order volume or your needs — change management, invoice reconciliation, integrations — grow into it.</p>
           <div className="lp-toggle">
             <div>
               <span id="billing-label">Billing</span>
@@ -112,8 +105,9 @@ export default function Pricing() {
             const support = SUPPORT_BY_PLAN[p.code];
             return (
               <div key={p.code} className={`lp-plan${p.code === 'PROFESSIONAL' ? ' hl' : ''}`}>
-                {p.code === 'PROFESSIONAL' && <span className="lp-badge acc">Benchmarked in the ROI calculator</span>}
+                {p.code === 'PROFESSIONAL' && <span className="lp-badge acc">Recommended</span>}
                 <h3>{p.name}</h3>
+                <small>{p.seats ? p.seats + " active users" : "Users by agreement"}</small>
                 <div className="lp-price" aria-label={free ? 'Free' : custom ? 'Custom pricing' : `${money(listPrice(p))} per ${billing === 'annual' ? 'year' : 'month'}, listed price`}>
                   {free ? <><b>{money(0)}</b><span>for 20 orders</span></>
                     : custom ? <><b style={{ fontSize: 26 }}>Custom</b></>
@@ -157,6 +151,9 @@ export default function Pricing() {
               </tr>
             </thead>
             <tbody>
+              <tr>
+                <td>Active users</td>{PLANS.map(p => <td key={p.code}>{p.seats || 'By agreement'}</td>)}
+              </tr>
               <tr>
                 <td>Orders included</td>
                 {PLANS.map((p) => <td key={p.code} style={{ whiteSpace: 'nowrap' }}>{p.features[0].replace(' in total', '').replace(' per month', ' / month')}</td>)}

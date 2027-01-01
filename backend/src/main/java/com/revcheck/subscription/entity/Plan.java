@@ -21,6 +21,8 @@ public class Plan extends BaseEntity {
     private BigDecimal priceInr = BigDecimal.ZERO;
     @Column(name = "price_usd", nullable = false, precision = 12, scale = 2)
     private BigDecimal priceUsd = BigDecimal.ZERO;
+    @Column(name = "max_users", nullable = false)
+    private int maxUsers;
     @Column(name = "monthly_orders", nullable = false)
     private int monthlyOrders = 0;
     @JdbcTypeCode(SqlTypes.JSON)

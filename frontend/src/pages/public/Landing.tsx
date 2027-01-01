@@ -1,3 +1,5 @@
+import { professional } from '../../lib/plans';
+import { INDUSTRIES } from '../../lib/industries';
 import { OrderStory, ProductVideo } from '../../components/HomeShowcase';
 import { OrderMotif } from '../../components/OrderMotif';
 import { useEffect, useState } from 'react';
@@ -11,7 +13,6 @@ import { ChangeReview } from '../../components/ChangeReview';
 import { HomeWorkflow } from '../../components/HomeWorkflow';
 import '../../styles/home.css';
 
-const INDUSTRIES = ['Precision manufacturing', 'Metal fabrication', 'Industrial machinery', 'Electrical components', 'Automotive components', 'Industrial distribution', 'Electronics', 'Packaging', 'Textiles', 'Furniture'];
 const STEPS = [
   { title: 'Upload what the customer sent', desc: 'Review extracted order fields against the source. Rules run by default. AI is optional and drawing geometry requires engineering review.', log: ['PO-ASH-2026107 · 4 lines · review required', 'Linked to quotation QT-2026-000042', 'Revision R1 received on 20 Jan'] },
   { title: 'See exactly what changed', desc: 'Deterministic rules compare the order against the customer-accepted quotation. Every finding shows the expected value, the received value and the evidence.', log: ['CRITICAL · unit price 150.00 → 135.00', 'HIGH · delivery 45 → 30 days', 'HIGH · payment 30 → 90 days'] },
@@ -38,6 +39,8 @@ function Headline() {
     )}</span>)}</h1>;
 }
 
+const sectors = INDUSTRIES.map(([, label]) => label);
+
 export default function Landing() {
   const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
   useEffect(() => { document.title = 'RevCheck — Order verification for manufacturers'; }, []);
@@ -48,6 +51,7 @@ export default function Landing() {
           <Link to="/demo" className="rc-kicker"><span /> Manufacturing order verification <ArrowRight size={14}/></Link>
           <Headline />
           <p>Compare each purchase order with the customer-accepted quote. Catch price gaps, track revisions and bill for extra work.</p>
+          <Link to="/pricing" className="lp-mut">Professional · ₹{professional.inr.toLocaleString('en-IN')}/month · {professional.seats} users →</Link>
           <div className="rc-actions">
             {restricted ? <a href="#change-review" className="lp-btn">Try AI review <ArrowRight size={16}/></a>
               : <Link to="/register" className="lp-btn">Start for free <ArrowRight size={16}/></Link>}
@@ -62,7 +66,7 @@ export default function Landing() {
       <div className="lp-wrap" style={{ paddingTop: 64, paddingBottom: 32 }}>
         <p className="lp-mut text-center" style={{ marginBottom: 28 }}>Built for manufacturers, industrial suppliers and exporters in precision engineering, fabrication, machinery, electronics and automotive</p>
         <div className="lp-marquee" aria-hidden="true">
-          <div>{[...INDUSTRIES, ...INDUSTRIES].map((n, i) => <span key={i}>{n}</span>)}</div>
+          <div>{[...sectors, ...sectors].map((n, i) => <span key={i}>{n}</span>)}</div>
         </div>
       </div>
 

@@ -43,7 +43,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        String bucket = path.startsWith("/api/v1/public/sales-requests") ? "sales" : path.startsWith("/api/v1/auth/") ? "auth" : path.contains("/documents") && "POST".equals(request.getMethod()) ? "upload" : "default";
+        // Session bootstrap and notification polling share the ordinary API quota.
+        // Otherwise several colleagues behind one NAT can exhaust the login quota.
+        boolean sessionRead = "GET".equals(request.getMethod())
+                && (path.equals("/api/v1/auth/me") || path.equals("/api/v1/auth/unread-count"));
+        String bucket = sessionRead ? "default" : path.startsWith("/api/v1/public/sales-requests") ? "sales" : path.startsWith("/api/v1/auth/") ? "auth" : path.contains("/documents") && "POST".equals(request.getMethod()) ? "upload" : "default";
         Window rule = RULES.get(bucket);
         String key = bucket + ":" + clientIp(request);
         if (!BUCKETS.compute(key, (k, b) -> b == null || b.expired() ? new Bucket(rule) : b).tryAcquire()) {

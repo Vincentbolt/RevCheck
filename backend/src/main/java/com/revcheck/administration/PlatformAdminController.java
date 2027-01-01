@@ -87,7 +87,9 @@ public class PlatformAdminController {
     @Transactional
     public ApiResponse<Void> setPlan(@PathVariable UUID id, @RequestBody Map<String, String> body) {
         Plan p = plans.findByCode(body.getOrDefault("plan", "FREE").toUpperCase()).orElseThrow(() -> ApiException.badRequest("Unknown plan"));
-        Subscription s = subscriptions.findByOrganizationId(id).orElseThrow(() -> ApiException.notFound("Subscription"));
+        Subscription s = subscriptions.findLockedByOrganizationId(id).orElseThrow(() -> ApiException.notFound("Subscription"));
+        s.setNextPlanId(null);
+        s.setNextCycle(null);
         s.setPlanId(p.getId());
         if (body.containsKey("status")) s.setStatus(body.get("status").toUpperCase());
         subscriptions.save(s);

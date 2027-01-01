@@ -97,7 +97,7 @@ For small and midsize manufacturers whose customer orders arrive as documents, R
 | Promise | Protect every order. Preserve every margin. | Tenant ROI dashboard |
 | How | AI extraction, deterministic rules and an exact-decimal financial engine, with evidence on every discrepancy | Live demo on the prospect's own documents |
 | Why now | Gartner recognised "autonomous sales order validation" as a category in December 2026; enterprise suites serve the top of the market ([Gartner](https://www.gartner.com/en/documents/8727789)) | Comparison against manual checking and against enterprise quotes |
-| Why us | Published pricing from ₹4,999 / $99; free evaluation; no ERP project required | Pricing page; pilot results (to be collected) |
+| Why us | Published pricing from ₹1,350 / $20; free evaluation; no ERP project required | Pricing page; pilot results (to be collected) |
 
 ### Three competitive frames
 

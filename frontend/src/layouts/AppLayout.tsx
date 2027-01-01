@@ -1,3 +1,5 @@
+import { moduleFeature, usePlanUsage } from '../hooks/usePlanUsage';
+import { profileFor } from '../lib/industries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -123,7 +125,11 @@ export default function AppLayout() {
   const orgRef = useRef<HTMLDivElement>(null);
 
   const perms = user?.permissions ?? [];
-  const nav = useMemo(() => NAV.filter((n) => !n.perm || can(perms, n.perm) || (n.perm === 'platform:admin' && isPlatform)), [perms, isPlatform]);
+  const industry = user?.organization?.industry;
+  const features = usePlanUsage()?.features;
+  const nav = useMemo(() => NAV.filter((n) => !n.perm || can(perms, n.perm) || (n.perm === 'platform:admin' && isPlatform))
+    .filter(n => !features || !moduleFeature[n.to] || features.includes(moduleFeature[n.to]))
+    .map(n => n.to === '/products' ? { ...n, label: profileFor(industry).product } : n), [perms, isPlatform, industry, features]);
   const activeGroup = nav.find(n => location.pathname === n.to || (n.to !== '/settings' && location.pathname.startsWith(n.to + '/')))?.group;
   useEffect(() => {
     if (activeGroup) setFolded(prev => prev.filter(group => group !== activeGroup));
@@ -162,7 +168,7 @@ export default function AppLayout() {
     can(perms, 'documents:write') && { label: 'Upload document', to: '/documents?upload=1' },
     can(perms, 'customers:write') && { label: 'Customer', to: '/customers?new=1' },
     can(perms, 'products:write') && { label: 'Product', to: '/products?new=1' },
-    can(perms, 'changes:write') && { label: 'Change request', to: '/change-requests?new=1' },
+    (!features || features.includes('CHANGE_MANAGEMENT')) && can(perms, 'changes:write') && { label: 'Change request', to: '/change-requests?new=1' },
   ].filter(Boolean) as Array<{ label: string; to: string }>;
 
   const pageTitle = storedTitle ?? routeLabel(location.pathname);

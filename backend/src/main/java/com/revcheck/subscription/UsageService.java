@@ -20,14 +20,32 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class UsageService {
+    @org.springframework.beans.factory.annotation.Value("${revcheck.private-demo:false}")
+    private boolean privateDemo;
+
+    private final com.revcheck.authentication.MembershipRepository members;
     private final UsageCounterRepository counters;
+
+    @Transactional
+    public void checkSeat(UUID org) {
+        Subscription s = subscriptions.findLockedByOrganizationId(org).orElseThrow(() -> ApiException.forbidden("No subscription."));
+        long count = members.countByOrganizationIdAndStatus(org, "ACTIVE");
+        checkCapacity(s.getPlanId(), count + 1);
+        if (s.getNextPlanId() != null) checkCapacity(s.getNextPlanId(), count + 1);
+    }
+
+    private void checkCapacity(UUID id, long count) {
+        Plan plan = plans.findById(id).orElseThrow();
+        if (plan.getMaxUsers() > 0 && count > plan.getMaxUsers())
+            throw ApiException.limitExceeded(plan.getName() + " allows " + plan.getMaxUsers() + " active users. Check the current and scheduled plans.");
+    }
     private final SubscriptionRepository subscriptions;
     private final PlanRepository plans;
 
     @Transactional
     public int consumeOrder(UUID org) {
-        Subscription s = subscriptions.findByOrganizationId(org).orElseThrow(() -> ApiException.forbidden("No subscription found for this organization."));
-        if ("EXPIRED".equals(s.getStatus()) || "CANCELLED".equals(s.getStatus())) {
+        Subscription s = subscriptions.findLockedByOrganizationId(org).orElseThrow(() -> ApiException.forbidden("No subscription found for this organization."));
+        if (!java.util.Set.of("TRIALING", "ACTIVE").contains(s.getStatus()) || ("TRIALING".equals(s.getStatus()) && s.getTrialEndsAt() != null && s.getTrialEndsAt().isBefore(java.time.Instant.now()))) {
             throw ApiException.limitExceeded("Your subscription is " + s.getStatus().toLowerCase() + ". Renew it to continue analysing orders.");
         }
         Plan p = plans.findById(s.getPlanId()).orElseThrow();
@@ -58,6 +76,8 @@ public class UsageService {
         int used = counters.findByOrganizationIdAndPeriodAndMetric(org, period, "ORDERS").map(UsageCounter::getValue).orElse(0);
         m.put("period", period); m.put("ordersUsed", used); m.put("ordersIncluded", p == null ? 0 : p.getMonthlyOrders());
         m.put("plan", p == null ? null : p.getCode());
+        m.put("features", java.util.List.of("CHANGE_MANAGEMENT", "APPROVALS", "RECOVERY", "COPILOT", "WEBHOOKS", "CUSTOM_RULES", "SCHEDULED_REPORTS", "REPORTS_EXPORT")
+                .stream().filter(f -> included(s, p, f)).toList());
         m.put("utilizationPct", p == null || p.getMonthlyOrders() == 0 ? null : Math.round(used * 1000.0 / p.getMonthlyOrders()) / 10.0);
         return m;
     }
@@ -68,13 +88,23 @@ public class UsageService {
         Subscription s = subscriptions.findByOrganizationId(org).orElse(null);
         if (s == null) return false;
         Plan p = plans.findById(s.getPlanId()).orElse(null);
-        if (p == null) return false;
+        return included(s, p, feature);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean allowed(String feature) {
+        return hasFeature(UserPrincipal.current().organizationId(), feature);
+    }
+
+    private boolean included(Subscription subscription, Plan p, String feature) {
+        if (privateDemo) return true;
+        if (p == null || !"ACTIVE".equals(subscription.getStatus())) return false;
         String code = p.getCode();
         return switch (feature) {
             case "CHANGE_MANAGEMENT", "APPROVALS", "REPORTS_EXPORT" -> !"FREE".equals(code);
             case "RECOVERY", "WEBHOOKS", "CUSTOM_RULES", "ROI" -> !"FREE".equals(code) && !"STARTER".equals(code);
             case "COPILOT", "SCHEDULED_REPORTS" -> "BUSINESS".equals(code) || "ENTERPRISE".equals(code);
-            default -> true;
+            default -> false;
         };
     }
 }

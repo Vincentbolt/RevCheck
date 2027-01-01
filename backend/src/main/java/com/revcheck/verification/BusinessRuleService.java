@@ -111,10 +111,10 @@ public class BusinessRuleService {
         com.revcheck.common.context.TenantContext.runAs(org, () -> applyIndustryTemplate("PRECISION_MANUFACTURING"));
     }
 
-    private BigDecimal industryTolerance(String industry, String code, BigDecimal base) {
+    static BigDecimal industryTolerance(String industry, String code, BigDecimal base) {
         if (!"PRICE_VARIANCE".equals(code)) return base;
         return switch (industry == null ? "" : industry.toUpperCase()) {
-            case "INDUSTRIAL_DISTRIBUTION", "ELECTRONICS_MANUFACTURING" -> new BigDecimal("0.25");
+            case "ELECTRICAL_COMPONENTS", "AUTOMOTIVE_COMPONENTS", "PACKAGING_MANUFACTURERS", "INDUSTRIAL_DISTRIBUTION", "ELECTRONICS_MANUFACTURING" -> new BigDecimal("0.25");
             case "TEXTILE_EXPORTERS", "FURNITURE_MANUFACTURING" -> new BigDecimal("1.00");
             default -> base;
         };

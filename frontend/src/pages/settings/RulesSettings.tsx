@@ -1,3 +1,4 @@
+import { choices } from '../../lib/industries';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -25,14 +26,8 @@ interface RuleTemplate {
 }
 interface Department { id: string; code: string; name: string }
 
-const INDUSTRIES: Array<[string, string]> = [
-  ['PRECISION_MANUFACTURING', 'Precision manufacturing'], ['METAL_FABRICATION', 'Metal fabrication'], ['INDUSTRIAL_MACHINERY', 'Industrial machinery'],
-  ['ELECTRICAL_COMPONENTS', 'Electrical components'], ['AUTOMOTIVE_COMPONENTS', 'Automotive components'], ['ELECTRONICS_MANUFACTURING', 'Electronics manufacturing'],
-  ['INDUSTRIAL_DISTRIBUTION', 'Industrial distribution'], ['TEXTILE_EXPORTERS', 'Textile exporters'], ['PACKAGING_MANUFACTURERS', 'Packaging manufacturers'],
-  ['FURNITURE_MANUFACTURING', 'Furniture manufacturing'],
-];
 /** Price-variance tolerance the backend template applies per industry (BusinessRuleService.industryTolerance). */
-const TEMPLATE_PRICE_TOLERANCE: Record<string, string> = { INDUSTRIAL_DISTRIBUTION: '0.25', ELECTRONICS_MANUFACTURING: '0.25', TEXTILE_EXPORTERS: '1.00', FURNITURE_MANUFACTURING: '1.00' };
+const TEMPLATE_PRICE_TOLERANCE: Record<string, string> = { AUTOMOTIVE_COMPONENTS: '0.25', ELECTRICAL_COMPONENTS: '0.25', PACKAGING_MANUFACTURERS: '0.25', INDUSTRIAL_DISTRIBUTION: '0.25', ELECTRONICS_MANUFACTURING: '0.25', TEXTILE_EXPORTERS: '1.00', FURNITURE_MANUFACTURING: '1.00' };
 const CATEGORY_ORDER = ['COMMERCIAL', 'TECHNICAL', 'OPERATIONAL', 'FINANCIAL'];
 const SEVERITIES = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFORMATION'];
 const APPROVER_ROLES = ['OWNER', 'ADMIN', 'SALES_MANAGER', 'ESTIMATION_ENGINEER', 'PRODUCTION_MANAGER', 'QUALITY_ENGINEER', 'FINANCE_MANAGER', 'PROCUREMENT_MANAGER', 'REVIEWER', 'AUDITOR'];
@@ -95,7 +90,7 @@ export default function RulesSettings() {
         actions={writable ? (
           <>
             <Select value={industry} onChange={(e) => setIndustry(e.target.value)} className="w-auto min-w-[220px]" aria-label="Industry template">
-              {INDUSTRIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {choices(user?.organization?.industry).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </Select>
             <Button variant="secondary" onClick={() => setConfirmTemplate(true)}><Workflow className="h-4 w-4" />Apply industry template</Button>
           </>
@@ -116,7 +111,7 @@ export default function RulesSettings() {
             <StatCard label="Rules configured" value={fmtNum(rows.length)} sub={`${templates.length} in the default catalogue`} icon={<Workflow className="h-4 w-4" />} />
             <StatCard label="Active rules" value={fmtNum(activeCount)} sub={`${rows.length - activeCount} switched off`} tone={activeCount ? 'success' : 'warning'} icon={<CheckCircle2 className="h-4 w-4" />} />
             <StatCard label="Critical rules" value={fmtNum(rows.filter((r) => r.severity === 'CRITICAL').length)} sub="Block or escalate until approved" tone="danger" icon={<SlidersHorizontal className="h-4 w-4" />} />
-            <StatCard label="Industry" value={<span className="text-[15px]">{INDUSTRIES.find(([v]) => v === user?.organization?.industry)?.[1].replace(/^(\w+).*$/, '$1') ?? user?.organization?.industry ?? '—'}</span>} sub={`Template price tolerance ${(TEMPLATE_PRICE_TOLERANCE[user?.organization?.industry ?? ''] ?? '0.5')}%`} />
+            <StatCard label="Industry" value={<span className="text-[15px]">{choices(user?.organization?.industry).find(([v]) => v === user?.organization?.industry)?.[1].replace(/^(\w+).*$/, '$1') ?? user?.organization?.industry ?? '—'}</span>} sub={`Template price tolerance ${(TEMPLATE_PRICE_TOLERANCE[user?.organization?.industry ?? ''] ?? '0.5')}%`} />
           </div>
 
           <div className="mt-4 space-y-4">
@@ -151,7 +146,7 @@ export default function RulesSettings() {
 
       <ConfirmDialog
         open={confirmTemplate} title="Apply industry template" confirmLabel="Apply template" tone="primary" loading={applyTemplate.loading}
-        message={`Apply the ${INDUSTRIES.find(([v]) => v === industry)?.[1].toLowerCase() ?? industry.toLowerCase()} template? Rules you do not have yet are created from the catalogue, and template limits are reset: the unit-price variance tolerance becomes ${TEMPLATE_PRICE_TOLERANCE[industry] ?? '0.5'}%${TEMPLATE_PRICE_TOLERANCE[industry] === undefined ? ' (the default)' : ''}. Names, severities and approvers you have customised are kept.`}
+        message={`Apply the ${choices(user?.organization?.industry).find(([v]) => v === industry)?.[1].toLowerCase() ?? industry.toLowerCase()} template? Rules you do not have yet are created from the catalogue, and template limits are reset: the unit-price variance tolerance becomes ${TEMPLATE_PRICE_TOLERANCE[industry] ?? '0.5'}%${TEMPLATE_PRICE_TOLERANCE[industry] === undefined ? ' (the default)' : ''}. Names, severities and approvers you have customised are kept.`}
         onConfirm={async () => { if (await applyTemplate.run(industry) !== undefined) setConfirmTemplate(false); }}
         onCancel={() => setConfirmTemplate(false)}
       />

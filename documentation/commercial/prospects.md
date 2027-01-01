@@ -59,7 +59,7 @@ Every "estimated benefit" below is calculated from one of three templates. The n
 | **T-mid** | 100–800 orders a month | 300 orders/month; average order ₹5 lakh; 15%; 2%; 100% | About 54 lakh | About 1,500 |
 | **T-large** | Over 800 orders a month | 2,000 orders/month; average order ₹8 lakh; 15%; 2%; control factor 50% (larger firms already have some checks) | About 2.9 crore | About 10,000 |
 
-For companies outside India, read the rupee figures as an illustration and re-run the formula in local currency. Compare the result with the relevant RevCheck list price (Starter ₹4,999 / $99 per month; Professional ₹12,999 / $249; Business ₹29,999 / $599) to get an indicative payback.
+For companies outside India, read the rupee figures as an illustration and re-run the formula in local currency. Compare the result with the relevant RevCheck list price (Starter ₹1,350 / $20 per month; Professional ₹2,700 / $40; Business ₹6,750 / $100) to get an indicative payback.
 
 ---
 

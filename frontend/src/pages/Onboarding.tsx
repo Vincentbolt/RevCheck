@@ -1,3 +1,5 @@
+import { usePlanUsage } from '../hooks/usePlanUsage';
+import { profileFor } from '../lib/industries';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Building2, Check, CheckCircle2, ClipboardCheck, FileUp, Rocket, ShoppingCart, Users, Workflow, type LucideIcon } from 'lucide-react';
@@ -32,11 +34,12 @@ const isPendingInvite = (i: Invitation) => !i.acceptedAt && new Date(i.expiresAt
 
 export default function Onboarding() {
   const { user } = useAuth();
+  const usage = usePlanUsage();
   const noOrg = Boolean(user?.isPlatformAdmin && !user?.organizationId);
 
   const profile = useCheck<Organization>('profile', '/organization', undefined,
     (o) => Boolean(o.data.industry && o.data.currency && o.data.defaultProfitMarginPct !== null && o.data.defaultProfitMarginPct !== undefined),
-    (o) => `${o.data.industry.replace(/_/g, ' ').toLowerCase()} · ${o.data.currency} · ${o.data.defaultProfitMarginPct ?? '—'}% target margin`, !noOrg);
+    (o) => `${profileFor(o.data.industry).name} · ${o.data.currency} · ${o.data.defaultProfitMarginPct ?? '—'}% target margin`, !noOrg);
   const members = useQuery({ queryKey: ['users'], queryFn: () => api.get<Member[]>('/users'), enabled: !noOrg });
   const invitations = useQuery({ queryKey: ['invitations'], queryFn: () => api.get<Invitation[]>('/invitations'), enabled: !noOrg });
   const rules = useCheck<BusinessRule[]>('rules', '/business-rules', undefined, (r) => r.data.some((x) => x.active), (r) => `${r.data.filter((x) => x.active).length} of ${r.data.length} rules active`, !noOrg);
@@ -49,7 +52,7 @@ export default function Onboarding() {
   const teamDetail = members.data && invitations.data
     ? `${members.data.data.length} member${members.data.data.length === 1 ? '' : 's'}${pendingInvites ? ` · ${pendingInvites} invitation${pendingInvites === 1 ? '' : 's'} pending` : ''}` : '';
 
-  const steps: Step[] = [
+  const checklist: Step[] = [
     { id: 'profile', title: 'Complete your organisation profile', description: 'Industry, reporting currency and a target profit margin calibrate verification and reports.', to: '/settings', icon: Building2, status: profile.status, detail: profile.detail, error: profile.error, refetch: profile.refetch },
     { id: 'team', title: 'Invite your team', description: 'Add colleagues or send invitations so approvals can be routed to the right roles.', to: '/settings/team', icon: Users, status: teamStatus, detail: teamDetail, error: members.error?.message ?? invitations.error?.message ?? null, refetch: () => { void members.refetch(); void invitations.refetch(); } },
     { id: 'rules', title: 'Review your business rules', description: 'Confirm which differences between a purchase order and its quotation become findings, and how severe they are.', to: '/settings/rules', icon: Workflow, ...rules },
@@ -58,6 +61,7 @@ export default function Onboarding() {
     { id: 'policies', title: 'Set an approval policy', description: 'Decide which changes need sign-off, by which role, and within what SLA.', to: '/approvals', icon: ClipboardCheck, ...policies },
   ];
 
+  const steps = checklist.filter(step => step.id !== 'policies' || usage?.features?.includes('APPROVALS'));
   const done = steps.filter((s) => s.status === 'done').length;
   const pct = Math.round((done / steps.length) * 100);
   const completedAt = profile.data?.onboardingCompletedAt;
@@ -67,7 +71,7 @@ export default function Onboarding() {
   return (
     <div>
       <PageHeader
-        title="Get started with RevCheck"
+        title={profileFor(user?.organization?.industry).name + " setup"}
         subtitle={`${steps.length} short steps to make ${orgName ?? 'your organisation'} productive. Each one is checked against your live data.`}
         actions={completed ? <Link to="/dashboard"><Button>Go to dashboard <ArrowRight className="h-4 w-4" /></Button></Link> : undefined}
       />

@@ -32,4 +32,8 @@ public class Subscription extends TenantEntity {
     private String externalRef;
     @Column(name = "discount_code")
     private String discountCode;
+    @Column(name = "next_plan_id")
+    private java.util.UUID nextPlanId;
+    @Column(name = "next_cycle")
+    private String nextCycle;
 }

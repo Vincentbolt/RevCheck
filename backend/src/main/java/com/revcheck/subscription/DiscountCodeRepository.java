@@ -8,5 +8,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface DiscountCodeRepository extends JpaRepository<DiscountCode, UUID> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<DiscountCode> findLockedByCodeIgnoreCase(String code);
     Optional<DiscountCode> findByCodeIgnoreCase(String code);
 }

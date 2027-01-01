@@ -1,3 +1,4 @@
+import { PLANS } from '../../lib/plans';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, RotateCcw } from 'lucide-react';
@@ -11,12 +12,9 @@ const EXAMPLE: Record<Currency, Inputs> = {
   INR: { orderValue: '200000', unpricedPct: 15, changePct: '2', orders: '60', minutes: '20', hourly: '500' },
   USD: { orderValue: '2500', unpricedPct: 15, changePct: '2', orders: '60', minutes: '20', hourly: '30' },
 };
-/** Listed monthly prices from the plans seed (V3__subscription_integrations_admin.sql). Taxes extra. */
-const PLAN = {
-  STARTER: { INR: 4999, USD: 99 },
-  PROFESSIONAL: { INR: 12999, USD: 249 },
-  BUSINESS: { INR: 29999, USD: 599 },
-};
+/** Listed monthly prices from the public catalogue. Taxes extra. */
+const PLAN = Object.fromEntries(PLANS.map(p => [p.code, { INR: p.inr, USD: p.usd }]));
+
 /** Fixed assumptions of this illustrative model, stated on screen rather than hidden. */
 const TIME_SAVED = 0.5; // share of manual checking time removed by the automated first pass
 
@@ -156,7 +154,7 @@ export default function RoiCalculator() {
           <p>{'=>'} break-even multiple = estimated annual benefit ÷ (Professional plan monthly list price × 12)</p>
           <p>{'=>'} break-even volume = Professional plan monthly list price ÷ (benefit per order), rounded up</p>
         </div>
-        <p className="lp-help" style={{ marginTop: 16, maxWidth: 760 }}>Plan prices are the listed monthly prices from the pricing page (₹12,999 or $249 for Professional); taxes extra. The calculator does not model the share of changes you choose to absorb commercially, payment delays or the cost of performing extra work, all of which reduce the realisable benefit.</p>
+        <p className="lp-help" style={{ marginTop: 16, maxWidth: 760 }}>Plan prices are the listed monthly prices from the pricing page (₹2,700 or $40 for Professional); taxes extra. The calculator does not model the share of changes you choose to absorb commercially, payment delays or the cost of performing extra work, all of which reduce the realisable benefit.</p>
       </section>
     </div>
   );

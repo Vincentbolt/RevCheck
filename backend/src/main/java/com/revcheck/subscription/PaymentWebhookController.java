@@ -17,12 +17,7 @@ import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Payment gateway webhooks. Signatures are verified (Razorpay: HMAC-SHA256 of order|payment|signature;
- * Stripe: HMAC-SHA256 of "t=...,v1=..." payload) before any record is marked paid; processing is idempotent.
- * Gateway credentials are not available in the build environment, so these endpoints are implemented per the
- * public webhook specifications but have not been exercised against live gateways.
- */
+/** Verify the original request before interpreting any payment fields. */
 @Slf4j
 @RestController
 @RequestMapping("/api/v1/webhooks/payments")
@@ -37,19 +32,33 @@ public class PaymentWebhookController {
     private String stripeSecret;
 
     @PostMapping("/razorpay")
-    public ResponseEntity<ApiResponse<Void>> razorpay(@RequestBody Map<String, Object> body) {
-        if (razorpaySecret == null || razorpaySecret.isBlank()) throw ApiException.forbidden("Razorpay is not configured on this deployment.");
-        Map<String, Object> payload = cast(body.get("payload"));
-        Map<String, Object> payment = cast(payload.get("payment"));
-        Map<String, Object> order = cast(payload.get("order"));
-        String expected = hmac(razorpaySecret, str(order, "id") + "|" + str(payment, "id") + "|" + str(body, "attributes", "signature"));
-        String provided = str(body, "attributes", "signature");
-        boolean verified = expected != null && expected.equalsIgnoreCase(provided);
-        if (!verified) { log.warn("Razorpay webhook signature mismatch"); throw ApiException.badRequest("Invalid webhook signature."); }
-        UUID billingId = resolveBillingId(str(order, "notes", "billingRecordId"));
-        if (billingId == null) return ResponseEntity.ok(ApiResponse.ok(null));
-        service.recordPayment(billingId, "RAZORPAY", str(payment, "id"), java.math.BigDecimal.valueOf(Double.parseDouble(str(payment, "amount")) / 100.0), str(payment, "currency"), "rzp-" + str(payment, "id"), true);
+    public ResponseEntity<ApiResponse<Void>> razorpay(
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature, @RequestBody String raw) {
+        if (razorpaySecret == null || razorpaySecret.isBlank()) throw ApiException.forbidden("Razorpay is not configured.");
+        if (!matches(hmac(razorpaySecret, raw), signature)) throw ApiException.badRequest("Invalid webhook signature.");
+        try {
+            var event = new com.fasterxml.jackson.databind.ObjectMapper().readTree(raw);
+            String type = event.path("event").asText();
+            if (!"payment_link.paid".equals(type) && !"payment.captured".equals(type)) return ResponseEntity.ok(ApiResponse.ok(null));
+            var payload = event.path("payload");
+            var payment = payload.path("payment").path("entity");
+            var link = payload.path("payment_link").path("entity");
+            String reference = "payment_link.paid".equals(type) ? link.path("reference_id").asText()
+                    : payment.path("notes").path("billingRecordId").asText();
+            UUID id = resolveBillingId(reference);
+            if (id == null) return ResponseEntity.ok(ApiResponse.ok(null));
+            if (!"captured".equals(payment.path("status").asText()) || !payment.path("amount").isIntegralNumber())
+                throw ApiException.badRequest("Expected a captured payment.");
+            String paymentId = payment.path("id").asText();
+            service.recordPayment(id, "RAZORPAY", paymentId, payment.path("amount").decimalValue().movePointLeft(2),
+                    payment.path("currency").asText(), "rzp-" + paymentId, true);
+        } catch (java.io.IOException e) { throw ApiException.badRequest("Invalid payment payload."); }
         return ResponseEntity.ok(ApiResponse.ok(null));
+    }
+
+    private static boolean matches(String expected, String received) {
+        return received != null && java.security.MessageDigest.isEqual(expected.getBytes(StandardCharsets.US_ASCII),
+                received.getBytes(StandardCharsets.US_ASCII));
     }
 
     @PostMapping("/stripe")
@@ -62,18 +71,23 @@ public class PaymentWebhookController {
             if (kv.length == 2 && "t".equals(kv[0])) t = kv[1];
             if (kv.length == 2 && "v1".equals(kv[0])) v1 = kv[1];
         }
-        boolean verified = t != null && v1 != null && v1.equalsIgnoreCase(hmac(stripeSecret, t + "." + raw));
+        long timestamp;
+        try { timestamp = Long.parseLong(t); } catch (NumberFormatException ex) { throw ApiException.badRequest("Invalid timestamp."); }
+        long now = java.time.Instant.now().getEpochSecond();
+        boolean verified = timestamp >= now - 300 && timestamp <= now + 300 && matches(hmac(stripeSecret, t + "." + raw), v1);
         if (!verified) throw ApiException.badRequest("Invalid Stripe signature.");
         try {
             Map<String, Object> event = new com.fasterxml.jackson.databind.ObjectMapper().readValue(raw, Map.class);
             Map<String, Object> data = cast(event.get("data"));
             Map<String, Object> obj = cast(data.get("object"));
             if (!"invoice.paid".equalsIgnoreCase(str(event, "type")) && !"checkout.session.completed".equalsIgnoreCase(str(event, "type"))) return ResponseEntity.ok(ApiResponse.ok(null));
+            if ("checkout.session.completed".equals(str(event, "type")) && !"paid".equals(str(obj, "payment_status")))
+                return ResponseEntity.ok(ApiResponse.ok(null));
             String billingId = str(obj, "metadata", "billingRecordId");
             if (billingId == null) billingId = str(obj, "client_reference_id");
             if (billingId == null) return ResponseEntity.ok(ApiResponse.ok(null));
             long amountCents = Long.parseLong(String.valueOf(obj.getOrDefault("amount_paid", obj.getOrDefault("amount_total", 0))));
-            service.recordPayment(UUID.fromString(billingId), "STRIPE", str(obj, "id"), java.math.BigDecimal.valueOf(amountCents / 100.0), String.valueOf(obj.getOrDefault("currency", "usd")).toUpperCase(), "stripe-" + str(event, "id"), true);
+            service.recordPayment(UUID.fromString(billingId), "STRIPE", str(obj, "id"), java.math.BigDecimal.valueOf(amountCents, 2), String.valueOf(obj.getOrDefault("currency", "")).toUpperCase(), "stripe-" + str(event, "id"), true);
         } catch (Exception e) {
             throw ApiException.badRequest("Unparseable Stripe event.");
         }

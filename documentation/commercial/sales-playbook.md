@@ -38,7 +38,7 @@
 >
 > RevCheck is a cloud tool that compares the purchase order, its revisions, emails, drawings and BOMs with the approved quotation. It shows every difference with evidence, calculates the financial exposure and margin impact, and keeps track of change requests and invoice reconciliation afterwards.
 >
-> It takes about 30 minutes to try on your own documents: upload one past quotation and its PO, and you get a discrepancy report with the amounts. There is a free evaluation of 20 orders and paid plans from ₹4,999 (US$99) a month.
+> It takes about 30 minutes to try on your own documents: upload one past quotation and its PO, and you get a discrepancy report with the amounts. There is a free evaluation of 20 orders and paid plans from ₹1,350 (US$20) a month.
 >
 > Would you like to try it, or should I send a two-page summary first?
 >
@@ -66,9 +66,9 @@
 > I will stop here after this note. If order-document checks are not a priority this quarter, no problem at all. For reference only:
 >
 > - Free evaluation: 20 orders, no card.
-> - Starter: 100 orders a month at ₹4,999 / US$99.
-> - Professional: 500 orders at ₹12,999 / US$249.
-> - Business: 2,000 orders at ₹29,999 / US$599.
+> - Starter: 100 orders a month at ₹1,350 / US$20.
+> - Professional: 500 orders at ₹2,700 / US$40.
+> - Business: 2,000 orders at ₹6,750 / US$100.
 >
 > If someone on your team checks POs by hand, the evaluation usually shows within the first hour whether it saves them time. I am glad to set that up whenever it suits you.
 >
@@ -190,7 +190,7 @@
 > **Commercial terms**
 > - The pilot is free of charge for 30 days. No card details are required.
 > - Documents are processed under RevCheck's standard data-processing terms; [Customer] may request deletion at the end of the pilot.
-> - After the pilot, [Customer] may choose a subscription (Starter ₹4,999 / US$99 per month for 100 orders; Professional ₹12,999 / US$249 for 500; Business ₹29,999 / US$599 for 2,000) or discontinue without obligation.
+> - After the pilot, [Customer] may choose a subscription (Starter ₹1,350 / US$20 per month for 100 orders; Professional ₹2,700 / US$40 for 500; Business ₹6,750 / US$100 for 2,000) or discontinue without obligation.
 > - Neither party is bound to purchase or supply anything beyond this pilot.
 >
 > **Confidentiality**
@@ -210,7 +210,7 @@
 > | Item | Detail |
 > |---|---|
 > | Orders per month | [100 / 500 / 2,000 / custom] |
-> | Price | [₹4,999 / US$99] per month, or [annual price with two months free] billed annually |
+> | Price | [₹1,350 / US$20] per month, or [annual price with 15% off] billed annually |
 > | Billing | Monthly or annual, by card or invoice; GST added where applicable |
 > | Included | Unlimited users, discrepancy detection with evidence, financial exposure and margin impact, change requests, approval routing, unbilled-work detection, invoice reconciliation, ROI dashboard, email and WhatsApp support |
 > | Overages | [Policy: for example, soft limit with prompt to upgrade; orders above plan by agreement] |

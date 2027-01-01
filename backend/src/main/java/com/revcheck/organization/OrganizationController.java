@@ -137,6 +137,7 @@ public class OrganizationController {
         UUID org = UserPrincipal.current().organizationId();
         if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN")) throw ApiException.badRequest("Unknown role.");
         Organization o = requireOrg();
+        usage.checkSeat(org);
         String email = PasswordPolicy.normalizeEmail(r.email());
         User u = users.findByEmailIgnoreCase(email).orElseGet(() -> {
             String temp = r.password() == null || r.password().isBlank() ? "Rc-" + UUID.randomUUID().toString().substring(0, 10) + "9" : r.password();
@@ -183,8 +184,11 @@ public class OrganizationController {
 
     @PostMapping("/users/{membershipId}/reactivate")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:settings:write')")
+    @Transactional
     public ApiResponse<Void> reactivate(@PathVariable UUID membershipId) {
         Membership m = memberships.findById(membershipId).orElseThrow(() -> ApiException.notFound("Member"));
+        if (!m.getOrganizationId().equals(UserPrincipal.current().organizationId())) throw ApiException.notFound("Member");
+        if (!"ACTIVE".equals(m.getStatus())) usage.checkSeat(m.getOrganizationId());
         m.setStatus("ACTIVE");
         memberships.save(m);
         return ApiResponse.ok(null);
@@ -212,9 +216,11 @@ public class OrganizationController {
     }
 
     @PostMapping("/invitations/accept")
+    @Transactional
     public ApiResponse<AuthDtos.MembershipView> accept(@Valid @RequestBody AcceptInvite r) {
         Invitation i = invitations.findByTokenHash(SequenceService.sha256(r.token())).orElseThrow(() -> new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_TOKEN", "This invitation link is not valid."));
         if (i.getAcceptedAt() != null || i.getExpiresAt().isBefore(Instant.now())) throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_TOKEN", "This invitation has expired or was already used.");
+        usage.checkSeat(i.getOrganizationId());
         PasswordPolicy.validate(r.password());
         String emailNorm = PasswordPolicy.normalizeEmail(i.getEmail());
         if (!emailNorm.equalsIgnoreCase(i.getEmail())) throw ApiException.badRequest("This invitation was issued to a different email address.");

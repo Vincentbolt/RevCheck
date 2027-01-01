@@ -1,3 +1,4 @@
+import { INDUSTRIES } from '../../lib/industries';
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import AuthShell from '../../components/AuthShell';
@@ -5,7 +6,6 @@ import { useAuth } from '../../stores/auth';
 import { Button, Field, Input, Select, useToast } from '../../components/ui';
 import { errorMessage } from '../../api/client';
 
-const INDUSTRIES = [['PRECISION_MANUFACTURING', 'Precision manufacturing'], ['METAL_FABRICATION', 'Metal fabrication'], ['INDUSTRIAL_MACHINERY', 'Industrial machinery'], ['ELECTRICAL_COMPONENTS', 'Electrical components'], ['AUTOMOTIVE_COMPONENTS', 'Automotive components'], ['ELECTRONICS_MANUFACTURING', 'Electronics manufacturing'], ['INDUSTRIAL_DISTRIBUTION', 'Industrial distribution'], ['TEXTILE_EXPORTERS', 'Textile exporters'], ['PACKAGING_MANUFACTURERS', 'Packaging manufacturers'], ['FURNITURE_MANUFACTURING', 'Furniture manufacturing']];
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'];
 
 export default function Register() {

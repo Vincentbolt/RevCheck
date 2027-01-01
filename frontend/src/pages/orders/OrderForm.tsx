@@ -1,3 +1,5 @@
+import OrderReview from '../../components/OrderReview';
+import { profileFor } from '../../lib/industries';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -21,6 +23,7 @@ export default function OrderForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const sector = profileFor(user?.organization?.industry);
   const currencyDefault = user?.organization?.currency ?? 'INR';
   const editing = Boolean(id);
   const today = new Date().toISOString().slice(0, 10);
@@ -101,6 +104,7 @@ export default function OrderForm() {
         breadcrumb={<Link to="/orders" className="inline-flex items-center gap-1 text-slate-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Purchase orders</Link>}
         actions={<Button variant="secondary" onClick={() => navigate(-1)}>Cancel</Button>}
       />
+      <OrderReview industry={user?.organization?.industry} />
       <form onSubmit={(e) => { e.preventDefault(); void onSubmit(); }} className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <div className="card p-6">
@@ -148,7 +152,7 @@ export default function OrderForm() {
               <table className="min-w-full divide-y divide-white/[0.05] text-[12.5px]">
                 <thead className="bg-white/[0.02] text-left">
                   <tr>
-                    {['Product', 'Description', 'Part no.', 'Material grade', 'Drawing rev.', 'Qty', 'Unit', 'Unit price', 'Disc. %', 'Line total', ''].map((h) => <th key={h} className="th whitespace-nowrap">{h}</th>)}
+                    {['Product', 'Description', sector.part, sector.grade, sector.revision, 'Qty', 'Unit', 'Unit price', 'Disc. %', 'Line total', ''].map((h) => <th key={h} className="th whitespace-nowrap">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
@@ -156,9 +160,9 @@ export default function OrderForm() {
                     <tr key={i} className="align-top">
                       <td className="td w-44"><Select aria-label="Product" value={l.productId ?? ''} onChange={(e) => pickProduct(i, e.target.value)}><option value="">—</option>{(products.data?.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</Select></td>
                       <td className="td w-56"><Input aria-label="Description" value={l.description} onChange={(e) => setLine(i, 'description', e.target.value)} />{errors[`line.${i}.description`] && <p className="mt-1 text-[11px] text-rose-400">{errors[`line.${i}.description`]}</p>}</td>
-                      <td className="td w-28"><Input aria-label="Part number" value={l.partNumber} onChange={(e) => setLine(i, 'partNumber', e.target.value)} /></td>
-                      <td className="td w-28"><Input aria-label="Material grade" value={l.materialGrade} onChange={(e) => setLine(i, 'materialGrade', e.target.value)} /></td>
-                      <td className="td w-24"><Input aria-label="Drawing revision" value={l.drawingRevision} onChange={(e) => setLine(i, 'drawingRevision', e.target.value)} /></td>
+                      <td className="td w-28"><Input aria-label={sector.part} value={l.partNumber} onChange={(e) => setLine(i, 'partNumber', e.target.value)} /></td>
+                      <td className="td w-28"><Input aria-label={sector.grade} value={l.materialGrade} onChange={(e) => setLine(i, 'materialGrade', e.target.value)} /></td>
+                      <td className="td w-24"><Input aria-label={sector.revision} value={l.drawingRevision} onChange={(e) => setLine(i, 'drawingRevision', e.target.value)} /></td>
                       <td className="td w-20"><Input aria-label="Quantity" type="number" min="0" step="0.01" value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></td>
                       <td className="td w-20"><Input aria-label="Unit" value={l.unit} onChange={(e) => setLine(i, 'unit', e.target.value)} /></td>
                       <td className="td w-28"><Input aria-label="Unit price" type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => setLine(i, 'unitPrice', e.target.value)} /></td>
