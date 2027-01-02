@@ -355,18 +355,18 @@ html.light .rc-work {
   --surface: #fff;
   --rail: #f7f7f7;
   --lift: #fff;
-  --edge: #c8c8c8;
-  --divider: #d8d8d8;
-  --field-edge: #868686;
-  --ink: #141414;
-  --copy: #363636;
-  --chart-axis: #595959;
+  --edge: #9198a3;
+  --divider: #a9b0ba;
+  --field-edge: #707885;
+  --ink: #0c1017;
+  --copy: #212731;
+  --chart-axis: #394250;
   --violet: #6022a1;
   --active: #efe3ff;
   --selected: #47007e;
   --hover: #f2f2f2;
   --note: #faf6ff;
-  --note-edge: #dac6eb;
+  --note-edge: #b397d4;
   --glow: #6400bc22;
   --avatar: #f3c6f6;
   scrollbar-color: #aaa transparent;
@@ -492,3 +492,21 @@ html body :is(.rc-work,.rc-auth,.lp) .input:not(#code), .lp .lp-field :is(input,
 @media (min-width: 640px) {
   .desk-metrics .section-label { min-height: 2.8em; }
 }
+
+/* Day mode only. Keep focus and status colours separate from neutral dividers. */
+html.light .rc-work :is(aside, header, .card, .pop, .shadow-pop) { border-color:var(--edge); }
+html.light .rc-work :is([class^="border-white/"], [class*=" border-white/"], .kbd, .tile, .desk-more > summary) {
+  border-color:var(--divider);
+}
+html.light .rc-work :is([class^="divide-white/"], [class*=" divide-white/"]) > :not([hidden]) ~ :not([hidden]) {
+  border-color:var(--divider);
+}
+html.light .rc-work :is([class^="ring-white/"], [class*=" ring-white/"]):not(:focus-visible) { --tw-ring-color:var(--divider); }
+html.light .rc-work :is(.section-label, .nav-group, .th, .label) { font-weight:600; }
+html.light .rc-work :is(.kbd, .text-slate-600, .text-slate-500) { color:var(--chart-axis); }
+html.light .rc-work .input::placeholder { color:#515c6b; opacity:1; }
+html.light .rc-work .recharts-cartesian-grid line { stroke:#c3c9d1; }
+html.light .rc-work .recharts-cartesian-axis-tick-value { fill:var(--chart-axis); }
+html.light .rc-work .recharts-cartesian-axis-line { stroke:var(--edge); }
+html.light .rc-work .text-emerald-400 { color:#03674d; }
+html.light .rc-work :is(.text-amber-300,.text-amber-400,.text-amber-300\/90) { color:#924009; }

@@ -110,3 +110,23 @@
 @media(prefers-reduced-motion:reduce) {
   .lp .rc-flow::after,.rc-home .inspection,.rc-home .part-lift { animation:none!important; }
 }
+
+/* Keep the sample order and its industry controls together at every width. */
+.lp .rc-flow-head { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; min-width:0; }
+.lp .rc-industries { display:flex; gap:6px; flex-wrap:wrap; }
+.lp .rc-industries button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid #ffffff40;
+  background:#111118cc; color:#f5f4ff; font-size:13px; font-weight:500; min-height:36px; padding:6px 10px; border-radius:5px;
+}
+.lp .rc-industries button:hover { border-color:#d1c8ff; }
+.lp .rc-industries button[aria-pressed=true] { background:#302952; border-color:#d2bfff; box-shadow:0 0 0 2px #ab88ff47; }
+.lp .rc-industries button:focus-visible { outline:2px solid white; outline-offset:2px; }
+@media(max-width:760px) {
+  .lp .rc-industries { width:100%; }
+  .lp .rc-industries button { flex:1 0 auto; min-height:42px; }
+}
+@media(max-width:440px) {
+  .lp .rc-industries { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .lp .rc-industries button { grid-column:span 2; font-size:12px; padding:4px 1px; gap:4px; flex-direction:column; min-height:52px; }
+  .lp .rc-industries button:nth-child(n+4) { grid-column:span 3; }
+}
