@@ -1,3 +1,5 @@
+import { moduleFeature, usePlanUsage } from '../hooks/usePlanUsage';
+import { profileFor } from '../lib/industries';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -109,7 +111,7 @@ export default function AppLayout() {
   const storedTitle = usePageTitle((s) => s.title);
   const isPlatform = Boolean(user?.isPlatformAdmin);
 
-  const [folded, setFolded] = useState<string[]>([]);
+  const [folded, setFolded] = useState<string[]>(['Verification', 'Changes & Recovery', 'Decisions', 'Workspace']);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [railOnly, setCollapsed] = useState(() => localStorage.getItem('rc.sidebar') === 'collapsed');
   const collapsed = railOnly && !sidebarOpen;
@@ -123,7 +125,11 @@ export default function AppLayout() {
   const orgRef = useRef<HTMLDivElement>(null);
 
   const perms = user?.permissions ?? [];
-  const nav = useMemo(() => NAV.filter((n) => !n.perm || can(perms, n.perm) || (n.perm === 'platform:admin' && isPlatform)), [perms, isPlatform]);
+  const industry = user?.organization?.industry;
+  const features = usePlanUsage()?.features;
+  const nav = useMemo(() => NAV.filter((n) => n.perm === 'platform:admin' ? isPlatform : !n.perm || can(perms, n.perm))
+    .filter(n => !features || !moduleFeature[n.to] || features.includes(moduleFeature[n.to]))
+    .map(n => n.to === '/products' ? { ...n, label: profileFor(industry).product } : n), [perms, isPlatform, industry, features]);
   const activeGroup = nav.find(n => location.pathname === n.to || (n.to !== '/settings' && location.pathname.startsWith(n.to + '/')))?.group;
   useEffect(() => {
     if (activeGroup) setFolded(prev => prev.filter(group => group !== activeGroup));
@@ -161,8 +167,8 @@ export default function AppLayout() {
     can(perms, 'orders:write') && { label: 'Purchase order', to: '/orders/new' },
     can(perms, 'documents:write') && { label: 'Upload document', to: '/documents?upload=1' },
     can(perms, 'customers:write') && { label: 'Customer', to: '/customers?new=1' },
-    can(perms, 'products:write') && { label: 'Product', to: '/products?new=1' },
-    can(perms, 'changes:write') && { label: 'Change request', to: '/change-requests?new=1' },
+    can(perms, 'products:write') && { label: 'New · ' + profileFor(industry).product, to: '/products?new=1' },
+    (!features || features.includes('CHANGE_MANAGEMENT')) && can(perms, 'changes:write') && { label: 'Change request', to: '/change-requests?new=1' },
   ].filter(Boolean) as Array<{ label: string; to: string }>;
 
   const pageTitle = storedTitle ?? routeLabel(location.pathname);
@@ -195,11 +201,11 @@ export default function AppLayout() {
         ))}
       </nav>
       <div className="border-t border-white/[0.07] py-2">
-        <button onClick={() => window.open('/api/docs-ui.html', '_blank')} title="API documentation"
+        {import.meta.env.DEV && <button onClick={() => window.open('/api/docs-ui.html', '_blank', 'noopener')} title="API documentation"
           className={`flex w-full items-center text-[13px] text-slate-400 transition hover:bg-white/[0.04] hover:text-slate-100 ${collapsed ? 'justify-center py-2' : 'gap-2.5 px-4 py-2'}`}>
           <LifeBuoy className="h-[16px] w-[16px] text-slate-500" />
           {!collapsed && 'API Docs'}
-        </button>
+        </button>}
         <button onClick={toggleCollapse} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           className={`hidden lg:flex w-full items-center text-[13px] text-slate-400 transition hover:bg-white/[0.04] hover:text-slate-100 ${collapsed ? 'justify-center py-2' : 'gap-2.5 px-4 py-2'}`}>
           {collapsed ? <PanelLeftOpen className="h-[16px] w-[16px] text-slate-500" /> : <PanelLeftClose className="h-[16px] w-[16px] text-slate-500" />}

@@ -61,7 +61,7 @@ export default function TeamSettings() {
     <div>
       <PageHeader
         title="Team & Roles"
-        subtitle={user?.organization ? `People with access to ${user.organization.name}. Roles decide what each member can see and approve; changes are written to the activity history.` : 'People with access to this organisation.'}
+        subtitle={user?.organization ? `Each active member of ${user.organization.name} uses one seat, including the owner. Invite new colleagues under Invitations. Use Add member for existing accounts.` : 'People with access to this organisation.'}
         breadcrumb={<Crumb><Link to="/settings" className="hover:text-slate-200">Settings</Link></Crumb>}
       />
       <SettingsNav active="/settings/team" />
@@ -204,7 +204,7 @@ function AddMemberModal({ departments, onClose }: { departments: Department[]; o
   };
 
   return (
-    <Modal open onClose={onClose} title="Add member" description="Existing RevCheck users are attached directly; new users receive an email with sign-in details."
+    <Modal open onClose={onClose} title="Add member" description="Existing users keep their login. For a new colleague, prefer Invite member so they can choose a password. If you set an initial password here, share it privately."
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={add.loading} onClick={() => void (document.getElementById('add-member-form') as HTMLFormElement | null)?.requestSubmit()}>Add member</Button></>}>
       <form id="add-member-form" onSubmit={submit} className="space-y-4" noValidate>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

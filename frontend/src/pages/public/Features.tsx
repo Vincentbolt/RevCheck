@@ -80,7 +80,7 @@ const SECTIONS: Section[] = [
   { id: 'integrations', icon: Webhook, title: 'Integrations',
     lead: 'RevCheck sits beside your ERP. It does not replace it, and it does not need an ERP project to start.',
     points: [
-      'REST API and signed webhook delivery tests. This build publishes test pings only.',
+      'REST API and opt-in signed webhooks for approved changes and missing charges on approved HTTPS hosts.',
       'REST import with field mapping, plus CSV and Excel import.',
       'Connector presets for Odoo, ERPNext, Tally, Zoho, MRPeasy, SAP, NetSuite, Dynamics 365, Outlook and Gmail.',
       'Plainly stated: the presets are provided in the product and have not been certified against every live system. Confirm yours during a pilot.',
@@ -261,7 +261,7 @@ export default function Features() {
           <div className="lp-wrap">
             <h2>See it on your own orders</h2>
             <p style={{ marginTop: 16, fontSize: 19 }}>Upload one quotation and its purchase order; the first findings take minutes, not an ERP project.</p>
-            <Link to="/register" className="lp-btn">Start free <ArrowRight size={16} /></Link>
+            <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
           </div>
         </Reveal>
       </section>

@@ -6,7 +6,7 @@ import { Button, Field, Input, useToast } from '../../components/ui';
 
 export default function AcceptInvitation() {
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? params.get('token') ?? '';
   const [form, setForm] = useState({ name: '', password: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);

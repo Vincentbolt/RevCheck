@@ -21,6 +21,7 @@ public interface StorageService {
     void delete(String key);
 
     @Service
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "revcheck.storage.type", havingValue = "local", matchIfMissing = true)
     class LocalStorage implements StorageService {
         private final Path root;
 
@@ -55,7 +56,9 @@ public interface StorageService {
 
         @Override
         public void delete(String key) {
-            try { Files.deleteIfExists(root.resolve(key).normalize()); } catch (IOException ignored) {}
+            Path target = root.resolve(key).normalize();
+            if (!target.startsWith(root) || target.equals(root)) throw ApiException.badRequest("Invalid storage key.");
+            try { Files.deleteIfExists(target); } catch (IOException ignored) {}
         }
 
         static String sanitize(String name) { return name == null ? "file" : name.replaceAll("[^A-Za-z0-9._-]", "_"); }

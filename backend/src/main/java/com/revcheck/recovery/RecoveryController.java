@@ -30,7 +30,7 @@ public class RecoveryController {
 
     public record PaymentRequest(@NotNull @DecimalMin("0.01") BigDecimal amount, String method, String reference, UUID requestId) {}
     public record BenefitRequest(@NotBlank String type, BigDecimal amount, BigDecimal hoursSaved, String description) {}
-    public record DecisionRequest(boolean verify, String reason) {}
+    public record DecisionRequest(@jakarta.validation.constraints.NotNull Boolean verify, @jakarta.validation.constraints.Size(max=300) String reason) {}
 
     // ── Invoices ────────────────────────────────────────────────────────
     @GetMapping("/invoices")
@@ -59,21 +59,44 @@ public class RecoveryController {
     public ApiResponse<InvoiceService.Detail> invoice(@PathVariable UUID id) { return ApiResponse.ok(invoices.detail(id)); }
 
     @PostMapping("/invoices")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     public ApiResponse<Invoice> create(@Valid @RequestBody InvoiceService.InvoiceInput input) { return ApiResponse.ok(invoices.create(input)); }
 
+    @GetMapping("/invoices/from-order/{orderId}/billed")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
+    public ApiResponse<java.util.Map<UUID,BigDecimal>> billed(@PathVariable UUID orderId) {
+        return ApiResponse.ok(invoices.billedForOrder(orderId));
+    }
+
+    public record Partial(@NotNull BigDecimal taxAmount, @NotNull java.util.Map<UUID,BigDecimal> targets) {}
+
+    @PostMapping("/invoices/from-order/{orderId}/partial")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
+    public ApiResponse<Invoice> partial(@PathVariable UUID orderId, @Valid @RequestBody Partial body) {
+        return ApiResponse.ok(invoices.createFromOrder(orderId,body.taxAmount(),false,body.targets()));
+    }
+
     @PostMapping("/invoices/from-order/{orderId}")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     public ApiResponse<Invoice> fromOrder(@PathVariable UUID orderId, @RequestParam(defaultValue = "true") boolean includeApprovedChanges, @RequestParam(required = false) BigDecimal taxAmount) {
         return ApiResponse.ok(invoices.createFromOrder(orderId, taxAmount, includeApprovedChanges));
     }
 
     @PostMapping("/invoices/{id}/reconcile")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     public ApiResponse<Invoice> reconcile(@PathVariable UUID id) { return ApiResponse.ok(invoices.reconcile(id)); }
 
+    public record CreditRequest(@NotBlank @Size(max=80) String reference, @NotBlank @Size(max=300) String reason,
+                                @NotNull @Positive @Digits(integer=16,fraction=2) BigDecimal amount) {}
+
+    @PostMapping("/invoices/{id}/credits")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:benefits:verify')) and @usageService.allowed('RECOVERY')")
+    public ApiResponse<Invoice> credit(@PathVariable UUID id, @Valid @RequestBody CreditRequest body) {
+        return ApiResponse.ok(invoices.credit(id, body.reference(), body.reason(), body.amount()));
+    }
+
     @PostMapping("/invoices/{id}/payments")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     public ApiResponse<Invoice> pay(@PathVariable UUID id, @Valid @RequestBody PaymentRequest r) { return ApiResponse.ok(invoices.recordPayment(id, r.amount(), r.method(), r.reference(), r.requestId())); }
 
     // ── Revenue recovery ────────────────────────────────────────────────
@@ -87,7 +110,7 @@ public class RecoveryController {
     }
 
     @PostMapping("/recovery/{id}/waive")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     public ApiResponse<RevenueRecovery> waive(@PathVariable UUID id) {
         RevenueRecovery r = recoveries.findById(id).orElseThrow(() -> com.revcheck.common.exception.ApiException.notFound("Recovery record"));
         r.setStatus("WAIVED");
@@ -99,6 +122,10 @@ public class RecoveryController {
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:read')")
     public ApiResponse<Map<String, Object>> summary() {
         UUID org = UserPrincipal.current().organizationId();
+        if (benefits.needsCurrencyReview(org)) {
+            return ApiResponse.ok(Map.of("currencyReview", true, "pendingCount",
+                    recoveries.findByOrganizationIdAndStatusIn(org, List.of("PENDING", "PROPOSED", "APPROVED")).size()));
+        }
         return ApiResponse.ok(Map.of("unbilled", recoveries.unbilled(org), "recoveredPaid", recoveries.recoveredPaid(org),
                 "pendingCount", recoveries.findByOrganizationIdAndStatusIn(org, List.of("PENDING", "PROPOSED", "APPROVED")).size()));
     }
@@ -113,14 +140,14 @@ public class RecoveryController {
     }
 
     @PostMapping("/benefits")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     public ApiResponse<BenefitRecord> propose(@Valid @RequestBody BenefitRequest r) {
         return ApiResponse.ok(benefits.createManual(UserPrincipal.current().organizationId(), r.type().toUpperCase(), r.amount() == null ? BigDecimal.ZERO : r.amount(), r.hoursSaved(), r.description()));
     }
 
     @PostMapping("/benefits/{id}/decision")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:benefits:verify')")
-    public ApiResponse<BenefitRecord> decide(@PathVariable UUID id, @RequestBody DecisionRequest r) { return ApiResponse.ok(benefits.decide(id, r.verify(), r.reason())); }
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:benefits:verify')) and @usageService.allowed('RECOVERY')")
+    public ApiResponse<BenefitRecord> decide(@PathVariable UUID id, @Valid @RequestBody DecisionRequest r) { return ApiResponse.ok(benefits.decide(id, r.verify(), r.reason())); }
 
     @GetMapping("/benefits/roi")
     public ApiResponse<Map<String, Object>> roi() { return ApiResponse.ok(benefits.roi(UserPrincipal.current().organizationId())); }

@@ -16,6 +16,17 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class RevcheckApplication {
     public static void main(String[] args) {
-        SpringApplication.run(RevcheckApplication.class, args);
+        var app = new SpringApplication(RevcheckApplication.class);
+        app.addInitializers(ctx -> {
+            var env = ctx.getEnvironment();
+            // Spring maps SERVER_PORT directly to server.port, even above a YAML placeholder.
+            String port = env.getProperty("PORT");
+            if (port != null && !port.isBlank()) {
+                env.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource(
+                        "hostingPort", java.util.Map.of("server.port", port)));
+            }
+            ProductionSettings.validate(env);
+        });
+        app.run(args);
     }
 }

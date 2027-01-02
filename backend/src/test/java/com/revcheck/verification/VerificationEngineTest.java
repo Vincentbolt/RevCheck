@@ -150,4 +150,67 @@ class VerificationEngineTest {
     void noQuotation() {
         assertTrue(VerificationEngine.run(new VerificationEngine.Input(null, List.of(), order(30, 45, "1"), List.of(), Map.of(), Map.of(), Map.of(), Map.of(), BigDecimal.ZERO, Map.of(), List.of())).isEmpty());
     }
+
+    @Test void commercialSafety() {
+        QuotationLine q = qLine(UUID.randomUUID().toString(), "Cable", "1", "20000", "Cu");
+        PurchaseOrderLine p = poLine(UUID.randomUUID().toString(), "Cable", "1000", "20", "Cu");
+        q.setUnit("KM"); p.setUnit("M");
+        var in = input(quotation(30,45), List.of(q), order(30,45,"20000"),List.of(p));
+        assertTrue(VerificationEngine.run(in).isEmpty());
+        q.setUnit("BOX"); p.setUnit("PCS");
+        var uncertain = VerificationEngine.run(in);
+        assertTrue(uncertain.stream().anyMatch(f -> f.ruleCode().equals("UNIT_MISMATCH")));
+        assertTrue(uncertain.stream().allMatch(f -> f.financialImpact().signum()==0));
+        q.setDrawingRevision("A"); p.setMaterialGrade(null);
+        assertEquals(2, VerificationEngine.run(in).stream().filter(f -> f.ruleCode().equals("SPEC_OMITTED")).count());
+    }
+
+    @Test void customerPackMustMatchAndDivideExactly() {
+        var q=qLine(UUID.randomUUID().toString(),"Cable","1","20000","Cu");
+        q.setUnit("BOX");
+        var p=poLine(UUID.randomUUID().toString(),"Cable","1000","20","Cu");
+        var in=input(quotation(30,45),List.of(q),order(30,45,"20000"),List.of(p));
+        var pack=new com.revcheck.common.PackSizes.Pack(1000,"Spec A");
+        assertTrue(VerificationEngine.run(in,Map.of("PN-C",pack)).isEmpty());
+        assertFalse(VerificationEngine.run(in,Map.of("PN-D",pack)).isEmpty());
+        assertTrue(VerificationEngine.run(in,Map.of("PN-C",new com.revcheck.common.PackSizes.Pack(3,"Spec B")))
+                .stream().anyMatch(f->f.ruleCode().equals("UNIT_MISMATCH")));
+    }
+
+    @Test void splitMustBeConfirmed() {
+        var q = qLine(UUID.randomUUID().toString(),"Part","100","100","Cu");
+        var a = poLine(UUID.randomUUID().toString(),"Part","60","100","Cu");
+        var b = poLine(UUID.randomUUID().toString(),"Part","40","100","Cu");
+        var results = VerificationEngine.run(input(quotation(30,45),List.of(q),order(30,45,"10000"),List.of(a,b)));
+        assertTrue(results.stream().anyMatch(f -> f.ruleCode().equals("RELEASE_REVIEW")));
+        assertTrue(results.stream().allMatch(f -> f.financialImpact().signum()==0));
+    }
+
+    @Test void onlyExactSameRevisionSplitsConsolidate() {
+        var q=qLine(UUID.randomUUID().toString(),"Part","100","100","Cu");
+        var a=poLine(UUID.randomUUID().toString(),"Part","60","100","Cu");
+        var b=poLine(UUID.randomUUID().toString(),"Part","40","100","Cu");
+        q.setDrawingRevision("A"); a.setDrawingRevision("A"); b.setDrawingRevision("A");
+        var in=input(quotation(30,45),List.of(q),order(30,45,"10000"),List.of(a,b));
+        assertTrue(VerificationEngine.run(in).isEmpty());
+        b.setDrawingRevision("B");
+        assertTrue(VerificationEngine.run(in).stream().anyMatch(f->f.ruleCode().equals("RELEASE_REVIEW")));
+    }
+
+    @Test void largeRunTriggersAbsoluteThresholdBelowPercentageTolerance() {
+        var in = input(quotation(30, 45),
+                List.of(qLine(UUID.randomUUID().toString(), "Carton", "20000", "5", "Kraft")),
+                order(30, 45, "99200"), List.of(poLine(UUID.randomUUID().toString(), "Carton", "20000", "4.96", "Kraft")));
+        var rule = new com.revcheck.verification.entity.BusinessRule();
+        rule.setActive(true);
+        rule.setTolerancePct(BigDecimal.ONE);
+        rule.setThresholdValue(new BigDecimal("800"));
+        var configured = new VerificationEngine.Input(in.quotation(), in.quotedLines(), in.order(), in.poLines(),
+                in.costs(), Map.of("PRICE_VARIANCE", rule), in.materials(), in.products(),
+                in.defaultMarginPct(), in.financingAndExpedite(), in.matches());
+        assertEquals(new BigDecimal("800.00"), VerificationEngine.run(configured).stream()
+                .filter(f -> "PRICE_VARIANCE".equals(f.ruleCode())).findFirst().orElseThrow().financialImpact());
+        rule.setThresholdValue(new BigDecimal("801"));
+        assertTrue(VerificationEngine.run(configured).stream().noneMatch(f -> "PRICE_VARIANCE".equals(f.ruleCode())));
+    }
 }

@@ -45,7 +45,7 @@ export default function Integrations() {
     <div>
       <PageHeader
         title="Integrations"
-        subtitle="Bring customers and products in from other systems over REST, and test signed webhook delivery. Only ping events are published in this build. Credentials are stored masked and never shown again after you enter them."
+        subtitle="Import customers and products, or send signed events to approved HTTPS hosts."
       />
       <Tabs value={tab} onChange={setTab}>
         <Tab id="integrations" label="Integrations" count={list?.length} />
@@ -128,7 +128,7 @@ function IntegrationsTab({ rows, loading, error, refetch, writable }: { rows: In
           emptyAction={!q && writable ? <Button size="sm" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" />Add integration</Button> : undefined} />
       )}
       <div className="mt-4 text-[12px] leading-relaxed text-slate-500">
-        <strong className="font-medium text-slate-400">What is available today:</strong> the generic REST import pulls JSON from any endpoint and creates or updates customers and products using a field map. Native ERP, mailbox and accounting connectors (SAP, NetSuite, Dynamics 365, Tally, Zoho, Odoo, ERPNext, Outlook, Gmail) are roadmap items — you can store their configuration, but RevCheck does not run them yet.
+        <strong className="font-medium text-slate-400">What is available today:</strong> the generic REST import pulls JSON from an approved HTTPS endpoint and creates or updates customers and products using a field map. Native ERP, mailbox and accounting connectors (SAP, NetSuite, Dynamics 365, Tally, Zoho, Odoo, ERPNext, Outlook, Gmail) are roadmap items — you can store their configuration, but RevCheck does not run them yet.
       </div>
 
       {creating && <IntegrationModal onClose={() => setCreating(false)} />}
@@ -211,7 +211,7 @@ function ImportModal({ integration, onClose }: { integration: Integration; onClo
 
   const submit = async () => {
     const errs: Record<string, string> = {};
-    if (!/^https?:\/\/.+/i.test(form.url.trim())) errs.url = 'Enter an http(s) URL that returns JSON.';
+    if (!/^https:\/\/.+/i.test(form.url.trim())) errs.url = 'Enter an HTTPS URL that returns JSON.';
     const fieldMap: Record<string, string> = {};
     fields.forEach(([k, v]) => { if (k.trim() && v.trim()) fieldMap[k.trim()] = v.trim(); });
     if (!Object.keys(fieldMap).length) errs.fields = 'Map at least one field.';
@@ -323,7 +323,7 @@ function WebhooksTab({ rows, deliveries, loading, error, deliveriesError, refetc
   return (
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-[12.5px] text-slate-500">RevCheck signs each delivery with the endpoint’s secret. Today only the <span className="font-mono text-slate-400">ping</span> test event is published; business events such as “order verified” are on the roadmap.</p>
+        <p className="text-sm text-slate-400">Choose events explicitly to send order and change IDs. Test pings go to the selected endpoint only. Delivery runs in the background. Ask your administrator to approve the HTTPS host first.</p>
         {writable && <Button onClick={() => setCreating(true)}><Plus className="h-4 w-4" />Add webhook</Button>}
       </div>
       {error ? <ErrorState message={error} onRetry={refetch} /> : !rows ? <LoadingBlock label="Loading webhooks…" /> : (
@@ -352,7 +352,7 @@ function WebhooksTab({ rows, deliveries, loading, error, deliveriesError, refetc
       </Modal>
       <ConfirmDialog
         open={Boolean(deleting)} title="Delete webhook" confirmLabel="Delete" loading={remove.loading}
-        message={deleting ? `Delete ${deleting.url}? RevCheck will stop sending events to this address immediately. Delivery history is kept.` : ''}
+        message={deleting ? `Delete ${deleting.url}? RevCheck will stop sending events to this address immediately. Associated delivery history will be removed.` : ''}
         onConfirm={async () => { if (await remove.run(deleting!) !== undefined) setDeleting(null); }}
         onCancel={() => setDeleting(null)}
       />
@@ -381,7 +381,7 @@ function WebhookModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
 
   const submit = async () => {
     const errs: Record<string, string> = {};
-    if (!/^https?:\/\/.+/i.test(form.url.trim())) errs.url = 'Enter an http(s) URL.';
+    if (!/^https:\/\/.+/i.test(form.url.trim())) errs.url = 'Enter an HTTPS URL.';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     const events = form.events.split(',').map((e) => e.trim().toUpperCase()).filter(Boolean);
@@ -394,7 +394,14 @@ function WebhookModal({ onClose, onCreated }: { onClose: () => void; onCreated: 
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={create.loading} onClick={() => void submit()}>Create webhook</Button></>}>
       <div className="space-y-4">
         <Field label="Endpoint URL" required error={errors.url}><Input value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} className="font-mono text-[12.5px]" placeholder="https://example.com/hooks/revcheck" autoComplete="off" autoFocus /></Field>
-        <Field label="Events" hint="Comma-separated event names. Leave blank or use * to receive every event."><Input value={form.events} onChange={(e) => setForm({ ...form, events: e.target.value })} className="font-mono text-[12.5px]" placeholder="*" /></Field>
+        <Field label="Events" hint="Explicitly subscribe to send order and change IDs.">
+          <select className="w-full bg-transparent p-2" value={form.events} onChange={e=>setForm({...form,events:e.target.value})}>
+            <option value="">Test pings only</option>
+            <option value="CHANGE_APPROVED">Customer approval recorded</option>
+            <option value="CHARGE_MISSING">Approved charge missing</option>
+            <option value="CHANGE_APPROVED,CHARGE_MISSING">Both events</option>
+          </select>
+        </Field>
         <div className="flex items-start gap-2.5 text-[12.5px] leading-relaxed text-slate-400"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" /><span>A signing secret is generated when you create the endpoint and shown once. Copy it before closing this dialog — afterwards only a short preview is displayed.</span></div>
       </div>
     </Modal>

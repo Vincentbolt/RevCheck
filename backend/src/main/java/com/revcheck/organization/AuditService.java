@@ -41,8 +41,7 @@ public class AuditService {
     private String currentIp() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes sra) {
             HttpServletRequest req = sra.getRequest();
-            String fwd = req.getHeader("X-Forwarded-For");
-            return fwd != null ? fwd.split(",")[0].trim() : req.getRemoteAddr();
+            return req.getRemoteAddr();
         }
         return null;
     }

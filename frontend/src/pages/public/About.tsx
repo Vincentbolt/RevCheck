@@ -74,7 +74,7 @@ export default function About() {
           <div className="lp-wrap">
             <h2>Judge it on one of your own orders</h2>
             <p style={{ marginTop: 16, fontSize: 19 }}>Upload a quotation and the purchase order your customer actually sent. The first findings take minutes.</p>
-            <Link to="/register" className="lp-btn">Start free <ArrowRight size={16} /></Link>
+            <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
           </div>
         </Reveal>
       </section>

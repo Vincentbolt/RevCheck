@@ -6,7 +6,7 @@
 .rc-screen { position:relative; display:grid; place-items:center; aspect-ratio:16/9; width:100%; overflow:hidden; text-align:center; }
 .rc-screen video,.rc-poster { width:100%; height:100%; }
 .rc-screen video { position:absolute; inset:0; object-fit:contain; background:#000; }
-.rc-screen [role=status] a { color:var(--acc); text-decoration:underline; }
+.rc-screen [role=status] button { color:var(--acc); text-decoration:underline; }
 .rc-poster {
   display:grid; place-items:center; position:relative;
   background:linear-gradient(#baa7ff0c 1px,transparent 1px),linear-gradient(90deg,#baa7ff0c 1px,transparent 1px),

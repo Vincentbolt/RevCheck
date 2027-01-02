@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
 const EMAIL = process.env.E2E_USER ?? 'ashoka.precision.owner@revcheck.demo';
@@ -36,6 +37,7 @@ test('workspace navigation, live filters and responsive review queue', async ({p
   await expect(page.getByText('Margin deterioration',{exact:true}).or(page.getByText('Average order margin',{exact:true})).first()).toBeVisible();
   await page.getByRole('button',{name:'Switch to dark theme'}).click();
   const nav=page.getByRole('navigation',{name:'Main navigation'});
+  for (const toggle of await nav.locator('button[aria-expanded=false]').all()) await nav.locator('button[aria-expanded=false]').first().click();
   const links=await nav.getByRole('link').evaluateAll(ls=>ls.map(l=>l.getAttribute('href')!));
   for(const url of links){
     await nav.locator('a[href="'+url+'"]').click();
@@ -64,11 +66,19 @@ test('workspace navigation, live filters and responsive review queue', async ({p
 });
 
 // Opt in on a disposable demo tenant only. This creates two document records.
-test('batch intake validates before sending and retries only failures',async({page})=>{
-  test.skip(process.env.REVCHECK_WRITE_TESTS!=='1','Requires a disposable demo tenant');
+test('batch intake validates before sending and retries only failures',async({page,request,baseURL})=>{
+  const local = process.env.REVCHECK_LOCAL_QA === '1';
+  test.skip(!local && process.env.REVCHECK_WRITE_TESTS!=='1','Requires a disposable demo tenant');
+  test.setTimeout(90000);
+  const account = local ? {email:randomUUID()+'@example.invalid', password:randomUUID()+'Az9!'} : {email:EMAIL,password:PASSWORD};
+  if (local) {
+    expect(new URL(baseURL!).hostname).toBe('127.0.0.1');
+    const res = await request.post('/api/v1/auth/register',{data:{...account,name:'QA owner',companyName:'Precision QA',industry:'PRECISION_MANUFACTURING',currency:'INR'}});
+    expect(res.ok()).toBe(true);
+  }
   await page.goto('/login');
-  await page.getByLabel(/email/i).fill(EMAIL);
-  await page.getByLabel(/^password$/i).fill(PASSWORD);
+  await page.getByLabel(/email/i).fill(account.email);
+  await page.getByLabel(/^password$/i).fill(account.password);
   await page.getByRole('button',{name:/sign in/i}).click();
   await page.getByRole('button',{name:'Upload documents',exact:true}).click();
   const picker=page.locator('input[type=file]');

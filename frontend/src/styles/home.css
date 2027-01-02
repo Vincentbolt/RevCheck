@@ -52,3 +52,61 @@
 @media(max-width:1080px){.rc-home .lp-links,.rc-home .lp-right{display:none}.rc-home .lp-burger{display:block;margin-left:auto}.rc-home .lp-mobile{display:grid;padding:16px;gap:12px}.rc-flow{grid-template-columns:1fr}.rc-log{min-height:210px}.rc-diagram em{display:block}}
 @media(max-width:660px){.rc-home .lp-wrap{padding-inline:16px}.rc-hero{padding:40px 0 32px}.rc-home .rc-hero h1{font-size:9.1vw}.rc-hero p{margin:20px 0;font-size:16px}.rc-actions{gap:8px}.rc-actions .lp-btn{padding-inline:12px;font-size:14px}.rc-flow{padding:14px;gap:14px}.rc-diagram{gap:10px 6px}.rc-diagram button{padding:7px 1px;flex-direction:column;text-align:center;gap:3px;font-size:11px}.rc-diagram small{font-size:10px}.rc-diagram em{display:none}.rc-note{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.rc-home *,.rc-home *:before{animation:none!important;transition:none!important}}
+
+/* The order trace follows the numbered stations in reading order. */
+.lp .rc-diagram::before { content:none; }
+.lp .rc-diagram { grid-template-rows:repeat(3,1fr); gap:22px 6%; }
+.order-track { position:absolute; inset:0; width:100%; height:100%; z-index:-1; fill:none; }
+.order-track path { stroke:#ffffff5e; stroke-width:2; vector-effect:non-scaling-stroke; }
+.order-track path + path { stroke:#adffea; stroke-width:3; transition:stroke-dasharray .6s ease; }
+.lp .rc-diagram button:nth-of-type(4) { grid-area:2/3; }
+.lp .rc-diagram button:nth-of-type(5) { grid-area:2/2; }
+.lp .rc-diagram button:nth-of-type(6) { grid-area:2/1; }
+.lp.rc-home .rc-diagram button { flex-direction:column; align-items:flex-start; justify-content:center; font-size:1rem; gap:6px; text-align:left; }
+.lp .rc-diagram .station { display:flex; align-items:center; gap:8px; font:600 .875rem monospace; color:#ccbcff; }
+.lp .rc-diagram small, .lp .rc-crumb { font-size:.875rem; }
+.lp .rc-diagram em { top:12px; bottom:auto; font-size:.8125rem; }
+.lp.rc-home .rc-log, .lp.rc-home .rc-log article { font-size:.9375rem; line-height:1.55; }
+.lp .rc-log article { padding:10px 18px; }
+.workpiece { width:100%; height:145px; }
+.part-lift,.review-lab .review-result { animation:arrive .35s ease-out; }
+.inspection { animation:measure 2s ease-in-out infinite alternate; }
+.lp .rc-flow[data-playing=false] :is(.inspection,.part-lift),
+.lp .rc-flow[data-playing=false]::after { animation-play-state:paused; }
+@keyframes measure { from{transform:translateY(-36px)} to{transform:translateY(38px)} }
+@keyframes arrive { from{opacity:.2;transform:translateY(6px)} }
+.lp .review-lab {
+  display:grid; grid-template-columns:1fr 1fr; gap:clamp(28px,6vw,100px);
+  padding-block:clamp(48px,7vw,100px); scroll-margin-top:70px; align-items:center;
+}
+.lp .review-lab h2 { font-size:clamp(2rem,4vw,3.6rem); margin:20px 0; }
+.review-lab p { margin-top:14px; line-height:1.6; }
+.review-mark,.review-result strong { display:flex; align-items:center; gap:10px; }
+.review-mark { color:#cdbaff; font-weight:600; }
+.review-lab form { background:#111118; border:1px solid #474454; padding:clamp(16px,3vw,36px); min-width:0; }
+.review-samples { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0; }
+.review-samples button { padding:8px 12px; font-size:.9375rem; border:1px solid #635c75; }
+.review-samples button:is(:hover,[aria-pressed=true]) { background:#312351; border-color:#ba9fff; }
+.review-lab textarea { width:100%; display:block; resize:vertical; margin-bottom:18px; padding:12px; background:#0b0b10; border:1px solid #706881; color:white; font:inherit; font-size:1rem; }
+.review-lab button:disabled { opacity:.6; }
+.review-result { margin-top:18px; padding:14px; border-left:3px solid var(--violet,#bfaeff); background:rgb(151 118 239 / .1); font-size:1rem; line-height:1.55; }
+.review-result small { display:block; margin-top:10px; font-size:.875rem; }
+.rc-home :is(button,a,textarea):focus-visible { outline:3px solid #cdbaff; outline-offset:3px; }
+@media(max-width:820px) {
+  .lp .review-lab { grid-template-columns:minmax(0,1fr); }
+  .lp .rc-diagram em { display:none; }
+}
+@media(max-width:660px) {
+  .lp .rc-diagram { gap:14px 8px; }
+  .lp.rc-home .rc-diagram button { font-size:.875rem; align-items:center; padding:10px 1px; overflow-wrap:anywhere; text-align:center; }
+  .lp .rc-diagram small { display:none; }
+  .lp .rc-log .workpiece { height:105px; }
+  .lp .rc-crumb { flex-wrap:wrap; gap:4px; }
+  .review-samples button { min-height:44px; }
+}
+@media(max-width:380px) {
+  .lp.rc-home .rc-diagram button { font-size:.8125rem; letter-spacing:-.03em; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .lp .rc-flow::after,.rc-home .inspection,.rc-home .part-lift { animation:none!important; }
+}

@@ -7,7 +7,7 @@ html .rc-auth[data-login] {
   background: var(--canvas);
   color: var(--ink);
   font-family: "Neue Montreal", Inter, Figtree, Arial, sans-serif;
-  font-size: 14px;
+  font-size: .9375rem;
   line-height: 20px;
 }
 .rc-auth[data-login] .auth-content { max-width: 364px; animation: none; }
@@ -21,7 +21,7 @@ html .rc-auth[data-login] h1 {
 }
 html .rc-auth[data-login] .label {
   color: #ededed;
-  font-size: 14px;
+  font-size: .9375rem;
   font-weight: 500;
   letter-spacing: .005em;
   margin-bottom: 8px;
@@ -35,7 +35,7 @@ html .rc-auth[data-login] .input {
   letter-spacing: .01em;
   transition: border-color .15s;
 }
-html .rc-auth[data-login] .input:not(#code) { font-size: 14px; }
+html .rc-auth[data-login] .input:not(#code) { font-size: 1rem; }
 html .rc-auth[data-login] #code { letter-spacing: .4em; }
 html .rc-auth[data-login] .input::placeholder { color: #999; }
 html .rc-auth[data-login] .input:hover { border-color: #aaa; }

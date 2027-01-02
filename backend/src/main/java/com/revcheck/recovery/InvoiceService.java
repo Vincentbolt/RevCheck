@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
@@ -28,8 +29,10 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class InvoiceService {
+    private final com.revcheck.integrations.WebhookDispatcher webhook;
     private final InvoiceRepository invoices;
     private final InvoiceItemRepository items;
+    private final org.springframework.jdbc.core.JdbcTemplate ledger;
     private final PaymentRepository payments;
     private final RevenueRecoveryRepository recoveries;
     private final PurchaseOrderRepository orders;
@@ -42,7 +45,7 @@ public class InvoiceService {
 
     public record ItemInput(String description, BigDecimal quantity, BigDecimal unitPrice, UUID changeRequestId, UUID purchaseOrderLineId) {}
     public record InvoiceInput(UUID customerId, UUID purchaseOrderId, String number, String currency, BigDecimal taxAmount, LocalDate issuedAt, LocalDate dueDate, List<ItemInput> items) {}
-    public record Detail(Invoice invoice, Customer customer, List<InvoiceItem> items, List<Payment> payments, List<RevenueRecovery> recoveries, PurchaseOrder order) {}
+    public record Detail(Invoice invoice, Customer customer, List<InvoiceItem> items, List<Payment> payments, List<RevenueRecovery> recoveries, PurchaseOrder order, List<Map<String,Object>> credits) {}
 
     @Transactional
     public Invoice create(InvoiceInput input) {
@@ -57,6 +60,8 @@ public class InvoiceService {
         inv.setNumber(input.number() == null || input.number().isBlank() ? sequences.next(org, "INV") : input.number().trim());
         inv.setCurrency(input.currency() == null ? customer.getCurrency() : input.currency().toUpperCase());
         if (po != null && !inv.getCurrency().equals(po.getCurrency())) throw ApiException.badRequest("Order and invoice currencies must match.");
+        if (input.taxAmount() != null && (input.taxAmount().signum() < 0 || input.taxAmount().stripTrailingZeros().scale() > 2))
+            throw ApiException.badRequest("Enter a non-negative tax amount with at most two decimal places.");
         inv.setTaxAmount(FinancialCalculator.money(input.taxAmount()));
         inv.setIssuedAt(input.issuedAt() == null ? LocalDate.now() : input.issuedAt());
         inv.setDueDate(input.dueDate() == null ? LocalDate.now().plusDays(customer.getPaymentTermsDays()) : input.dueDate());
@@ -97,13 +102,51 @@ public class InvoiceService {
         return inv;
     }
 
+    // Invoice unit prices are net of both discounts. Never silently round a
+    // four-decimal rate into a different order total or discount approved extras.
+    private static BigDecimal netRate(PurchaseOrder po, PurchaseOrderLine line) {
+        return line.getUnitPrice().multiply(BigDecimal.ONE.subtract(line.getDiscountPct().movePointLeft(2)))
+                .multiply(BigDecimal.ONE.subtract(po.getDiscountPct().movePointLeft(2)))
+                .setScale(4, RoundingMode.HALF_UP);
+    }
+
     /** Creates an invoice for an order from its lines plus all approved (not yet invoiced) change requests. */
     @Transactional
     public Invoice createFromOrder(UUID purchaseOrderId, BigDecimal taxAmount, boolean includeApprovedChanges) {
-        PurchaseOrder po = orders.findById(purchaseOrderId).orElseThrow(() -> ApiException.notFound("Purchase order"));
+        return createFromOrder(purchaseOrderId,taxAmount,includeApprovedChanges,null);
+    }
+
+    @Transactional
+    public Invoice createFromOrder(UUID purchaseOrderId, BigDecimal taxAmount, boolean includeApprovedChanges, Map<UUID,BigDecimal> targets) {
+        if (targets!=null && (targets.isEmpty() || targets.size()>200 || includeApprovedChanges))
+            throw ApiException.badRequest("Choose order lines only for a partial invoice.");
+        PurchaseOrder po = orders.findByOrganizationIdAndId(UserPrincipal.current().organizationId(), purchaseOrderId).orElseThrow(() -> ApiException.notFound("Purchase order"));
+        if (!Set.of("APPROVED", "IN_PRODUCTION", "COMPLETED").contains(po.getStatus()))
+            throw ApiException.conflict("NOT_APPROVED", "Approve the purchase order before invoicing.");
+        if (taxAmount == null) throw ApiException.badRequest("Confirm invoice tax. Enter zero if no tax applies.");
+        Map<UUID, BigDecimal> billed = billedQuantities(po.getOrganizationId(), po.getId());
         List<ItemInput> lines = new ArrayList<>();
+        BigDecimal fullNet = BigDecimal.ZERO;
         for (PurchaseOrderLine l : poLines.findByPurchaseOrderIdOrderBySortOrderAsc(purchaseOrderId)) {
-            lines.add(new ItemInput(l.getDescription(), l.getQuantity(), l.getUnitPrice(), null, l.getId()));
+            BigDecimal rate = netRate(po, l);
+            BigDecimal fullLine = FinancialCalculator.lineRevenue(l.getQuantity(), rate, null);
+            fullNet = fullNet.add(fullLine);
+            if (targets!=null && !targets.containsKey(l.getId())) continue;
+            BigDecimal target = targets==null ? l.getQuantity() : targets.get(l.getId());
+            BigDecimal prior = billed.getOrDefault(l.getId(), BigDecimal.ZERO);
+            if (targets!=null && (target==null || target.compareTo(prior)<=0 || target.compareTo(l.getQuantity())>0
+                    || target.stripTrailingZeros().scale()>4))
+                throw ApiException.badRequest("Cumulative quantity must exceed the billed quantity and stay within the order.");
+            BigDecimal remaining = target.subtract(prior);
+            if (remaining.signum()>0 && FinancialCalculator.lineRevenue(prior,rate,null)
+                    .add(FinancialCalculator.lineRevenue(remaining,rate,null))
+                    .compareTo(FinancialCalculator.lineRevenue(target,rate,null))!=0)
+                throw ApiException.conflict("REVIEW_ROUNDING","Choose a different split to preserve invoice rounding.");
+            if (remaining.signum() > 0) lines.add(new ItemInput(l.getDescription(), remaining, rate, null, l.getId()));
+        }
+        if (targets!=null && targets.size()!=lines.size()) throw ApiException.badRequest("Select lines from this order.");
+        if (!lines.isEmpty() && fullNet.compareTo(FinancialCalculator.lineRevenue(BigDecimal.ONE, po.getSubtotal(), po.getDiscountPct())) != 0) {
+            throw ApiException.conflict("REVIEW_DISCOUNT", "Rounding changes the discounted subtotal. Review the invoice manually.");
         }
         if (includeApprovedChanges) {
             for (ChangeRequest cr : changes.findByOrganizationIdAndPurchaseOrderId(po.getOrganizationId(), po.getId())) {
@@ -112,6 +155,7 @@ public class InvoiceService {
                 }
             }
         }
+        if (lines.isEmpty()) throw ApiException.conflict("ALREADY_BILLED", "There are no unbilled lines or approved extras on this order.");
         return create(new InvoiceInput(po.getCustomerId(), po.getId(), null, po.getCurrency(), taxAmount, null, null, lines));
     }
 
@@ -124,13 +168,14 @@ public class InvoiceService {
         Invoice inv = invoices.findById(invoiceId).orElseThrow(() -> ApiException.notFound("Invoice"));
         List<InvoiceItem> its = items.findByInvoiceIdOrderBySortOrderAsc(invoiceId);
         Map<UUID, BigDecimal> billed = billedQuantities(inv);
+        PurchaseOrder order = inv.getPurchaseOrderId() == null ? null : orders.findById(inv.getPurchaseOrderId()).orElse(null);
         for (InvoiceItem it : its) {
             if (placeholder(it)) continue;
             boolean matches = false;
             if (it.getPurchaseOrderLineId() != null) {
                 var line = poLines.findById(it.getPurchaseOrderLineId()).orElse(null);
                 matches = line != null && line.getPurchaseOrderId().equals(inv.getPurchaseOrderId())
-                        && line.getUnitPrice().compareTo(it.getUnitPrice()) == 0
+                        && order != null && netRate(order, line).compareTo(it.getUnitPrice()) == 0
                         && billed.getOrDefault(line.getId(), BigDecimal.ZERO).compareTo(line.getQuantity()) <= 0;
             } else if (it.getChangeRequestId() != null) {
                 var change = changes.findById(it.getChangeRequestId()).orElse(null);
@@ -165,6 +210,7 @@ public class InvoiceService {
         r.setCurrency(cr.getCurrency());
         r.setStatus("PENDING");
         recoveries.save(r);
+        webhook.publish(cr.getOrganizationId(), "CHARGE_MISSING", cr.getPurchaseOrderId(), cr.getId());
     }
 
     private void linkChange(UUID changeRequestId, Invoice inv) {
@@ -183,6 +229,8 @@ public class InvoiceService {
                 .orElseThrow(() -> ApiException.notFound("Invoice"));
         if (amount == null || amount.signum() <= 0 || amount.stripTrailingZeros().scale() > 2)
             throw ApiException.badRequest("Enter a positive payment with at most two decimal places.");
+        if (method != null && "CREDIT_NOTE".equalsIgnoreCase(method.strip()))
+            throw ApiException.badRequest("Use Record credit note instead of recording a payment.");
         if ("CANCELLED".equals(inv.getStatus())) throw ApiException.badRequest("Cancelled invoices cannot receive payments.");
         if (requestId != null) {
             for (Payment prior : payments.findByInvoiceIdOrderByPaidAtDesc(invoiceId)) {
@@ -203,7 +251,8 @@ public class InvoiceService {
         p.setReference(reference);
         payments.save(p);
         inv.setPaidAmount(FinancialCalculator.money(inv.getPaidAmount().add(amount)));
-        inv.setStatus(inv.getPaidAmount().compareTo(inv.getTotal()) >= 0 ? "PAID" : "PARTIALLY_PAID");
+        inv.setStatus(inv.balance().signum() > 0 ? "PARTIALLY_PAID" :
+                inv.getCreditedAmount().signum() > 0 ? "SETTLED_WITH_CREDIT" : "PAID");
         invoices.save(inv);
         if (inv.getPurchaseOrderId() != null) {
             boolean fullyPaid = "PAID".equals(inv.getStatus());
@@ -223,14 +272,56 @@ public class InvoiceService {
         return inv;
     }
 
+    /** Mirror an issued credit note without increasing cash receipts or changing the original bill. */
+    @Transactional
+    public Invoice credit(UUID id, String reference, String reason, BigDecimal amount) {
+        var principal = UserPrincipal.current();
+        var org = principal.organizationId();
+        Invoice inv = invoices.findByOrganizationIdAndId(org,id).orElseThrow(() -> ApiException.notFound("Invoice"));
+        String ref = reference.strip().toUpperCase(Locale.ROOT);
+        if (ref.length() > 80) throw ApiException.badRequest("Shorten the credit reference.");
+        var prior = ledger.queryForList("select invoice_id,amount,reason from invoice_credits where organization_id=? and reference=?",org,ref);
+        if (!prior.isEmpty()) {
+            var row = prior.get(0);
+            if (id.equals(row.get("invoice_id")) && amount.compareTo((BigDecimal) row.get("amount")) == 0
+                    && reason.strip().equals(row.get("reason"))) return inv;
+            throw ApiException.conflict("CREDIT_CONFLICT", "This credit reference is already in use.");
+        }
+        if (!Set.of("ISSUED","OVERDUE","PARTIALLY_PAID").contains(inv.getStatus()) ||
+                amount.signum() <= 0 || amount.compareTo(inv.balance()) > 0)
+            throw ApiException.badRequest("The credit must be positive and within the open balance.");
+        if (items.findByInvoiceIdOrderBySortOrderAsc(id).stream().anyMatch(line -> line.getChangeRequestId()!=null))
+            throw ApiException.conflict("ALLOCATE_CREDIT", "Invoices with additional work need a line-level allocation. Review with finance.");
+        int inserted = ledger.update("""
+                insert into invoice_credits (organization_id,invoice_id,reference,amount,reason,created_by)
+                values (?,?,?,?,?,?) on conflict do nothing
+                """,org,id,ref,amount,reason.strip(),principal.userId());
+        if (inserted != 1) throw ApiException.conflict("CREDIT_CONFLICT","Refresh and check this credit reference.");
+        inv.setCreditedAmount(inv.getCreditedAmount().add(amount));
+        if (inv.balance().signum()==0) inv.setStatus("SETTLED_WITH_CREDIT");
+        audit.log("CREDIT_RECORDED","Invoice",id,inv.getNumber(),null,null);
+        return invoices.save(inv);
+    }
+
     private boolean placeholder(InvoiceItem item) {
         return item.getQuantity().signum() == 0 && item.getDescription().startsWith("[Missing from invoice]");
     }
 
     private Map<UUID,BigDecimal> billedQuantities(Invoice invoice) {
+        return billedQuantities(invoice.getOrganizationId(), invoice.getPurchaseOrderId());
+    }
+
+    @Transactional
+    public Map<UUID,BigDecimal> billedForOrder(UUID orderId) {
+        UUID org=UserPrincipal.current().organizationId();
+        orders.findByOrganizationIdAndId(org,orderId).orElseThrow(()->ApiException.notFound("Purchase order"));
+        return billedQuantities(org,orderId);
+    }
+
+    private Map<UUID,BigDecimal> billedQuantities(UUID organizationId, UUID orderId) {
         Map<UUID,BigDecimal> totals = new HashMap<>();
-        if (invoice.getPurchaseOrderId() == null) return totals;
-        for (Invoice related : invoices.findByOrganizationIdAndPurchaseOrderId(invoice.getOrganizationId(),invoice.getPurchaseOrderId())) {
+        if (orderId == null) return totals;
+        for (Invoice related : invoices.findByOrganizationIdAndPurchaseOrderId(organizationId, orderId)) {
             if ("CANCELLED".equals(related.getStatus())) continue;
             for (InvoiceItem line : items.findByInvoiceIdOrderBySortOrderAsc(related.getId())) {
                 if (line.getPurchaseOrderLineId() != null && !placeholder(line))
@@ -265,6 +356,7 @@ public class InvoiceService {
                     .stream().filter(r -> id.equals(r.getInvoiceId()) || r.getInvoiceId() == null).toList();
         return new Detail(inv, customers.findById(inv.getCustomerId()).orElse(null), visible,
                 payments.findByInvoiceIdOrderByPaidAtDesc(id), related,
-                inv.getPurchaseOrderId() == null ? null : orders.findById(inv.getPurchaseOrderId()).orElse(null));
+                inv.getPurchaseOrderId() == null ? null : orders.findById(inv.getPurchaseOrderId()).orElse(null),
+                ledger.queryForList("select reference,amount,reason,created_at from invoice_credits where organization_id=? and invoice_id=? order by created_at desc", inv.getOrganizationId(),id));
     }
 }

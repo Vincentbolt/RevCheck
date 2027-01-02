@@ -16,6 +16,11 @@ import java.util.UUID;
 @Entity
 @Table(name = "billing_records")
 public class BillingRecord extends TenantEntity {
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Column(name = "checkout_url")
+    private String checkoutUrl;
+    @Column(name = "enforce_terms", nullable = false)
+    private boolean enforceTerms = true;
     @Column(name = "subscription_id")
     private UUID subscriptionId;
     @Column(nullable = false)

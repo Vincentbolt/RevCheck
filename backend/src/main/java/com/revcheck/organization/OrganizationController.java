@@ -135,16 +135,17 @@ public class OrganizationController {
     @Transactional
     public ApiResponse<Map<String, Object>> addUser(@Valid @RequestBody MemberRequest r) {
         UUID org = UserPrincipal.current().organizationId();
-        if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN")) throw ApiException.badRequest("Unknown role.");
+        if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN") || r.role().equals("OWNER")) throw ApiException.badRequest("Unknown role.");
         Organization o = requireOrg();
+        usage.checkSeat(org);
         String email = PasswordPolicy.normalizeEmail(r.email());
         User u = users.findByEmailIgnoreCase(email).orElseGet(() -> {
             String temp = r.password() == null || r.password().isBlank() ? "Rc-" + UUID.randomUUID().toString().substring(0, 10) + "9" : r.password();
             PasswordPolicy.validate(temp);
             User n = new User();
-            n.setEmail(email); n.setName(r.name().trim()); n.setPasswordHash(encoder.encode(temp)); n.setMustChangePassword(r.password() == null);
+            n.setEmail(email); n.setName(r.name().trim()); n.setPasswordHash(encoder.encode(temp)); n.setMustChangePassword(r.password() == null || r.password().isBlank());
             users.save(n);
-            mailer.send(email, "Welcome to RevCheck", "You have been added to " + o.getName() + " on RevCheck.\nSign in at " + mailer.baseUrl() + "/login\nTemporary password: " + temp + "\nYou will be asked to change it after signing in.");
+            if (n.isMustChangePassword()) mailer.send(email, "Welcome to RevCheck", "You have been added to " + o.getName() + " on RevCheck.\nSign in at " + mailer.baseUrl() + "/login\nTemporary password: " + temp + "\nYou will be asked to change it after signing in.");
             return n;
         });
         if (memberships.findByUserIdAndOrganizationId(u.getId(), org).isPresent()) throw ApiException.conflict("ALREADY_MEMBER", "This user is already a member of the organization.");
@@ -162,7 +163,7 @@ public class OrganizationController {
     public ApiResponse<Void> updateMember(@PathVariable UUID membershipId, @Valid @RequestBody RoleRequest r) {
         Membership m = memberships.findById(membershipId).orElseThrow(() -> ApiException.notFound("Member"));
         if (!m.getOrganizationId().equals(UserPrincipal.current().organizationId())) throw ApiException.notFound("Member");
-        if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN")) throw ApiException.badRequest("Unknown role.");
+        if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN") || r.role().equals("OWNER")) throw ApiException.badRequest("Unknown role.");
         if (Boolean.TRUE.equals(m.getIsOwner()) && !"OWNER".equals(r.role())) throw ApiException.badRequest("Transfer ownership before changing the owner's role.");
         m.setRole(r.role().toUpperCase()); m.setDepartmentId(r.departmentId());
         memberships.save(m);
@@ -183,8 +184,11 @@ public class OrganizationController {
 
     @PostMapping("/users/{membershipId}/reactivate")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:settings:write')")
+    @Transactional
     public ApiResponse<Void> reactivate(@PathVariable UUID membershipId) {
         Membership m = memberships.findById(membershipId).orElseThrow(() -> ApiException.notFound("Member"));
+        if (!m.getOrganizationId().equals(UserPrincipal.current().organizationId())) throw ApiException.notFound("Member");
+        if (!"ACTIVE".equals(m.getStatus())) usage.checkSeat(m.getOrganizationId());
         m.setStatus("ACTIVE");
         memberships.save(m);
         return ApiResponse.ok(null);
@@ -200,33 +204,39 @@ public class OrganizationController {
     public ApiResponse<Invitation> invite(@Valid @RequestBody InviteRequest r) {
         UUID org = UserPrincipal.current().organizationId();
         String emailNorm = PasswordPolicy.normalizeEmail(r.email());
-        if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN")) throw ApiException.badRequest("Unknown role.");
+        if (!Role.isValid(r.role()) || r.role().equals("PLATFORM_ADMIN") || r.role().equals("OWNER")) throw ApiException.badRequest("Unknown role.");
+        if (users.findByEmailIgnoreCase(emailNorm).isPresent())
+            throw ApiException.conflict("ALREADY_REGISTERED","Use Add member for an existing account.");
+        usage.checkSeat(org);
         invitations.findByOrganizationIdAndEmailIgnoreCaseAndAcceptedAtIsNull(org, emailNorm).forEach(old -> { old.setAcceptedAt(Instant.now()); invitations.save(old); });
         String token = SequenceService.randomToken();
         Invitation i = new Invitation();
         i.setEmail(emailNorm); i.setRole(r.role().toUpperCase()); i.setDepartmentId(r.departmentId()); i.setTokenHash(SequenceService.sha256(token)); i.setExpiresAt(Instant.now().plusSeconds(7 * 24 * 3600)); i.setInvitedBy(UserPrincipal.current().userId());
         invitations.save(i);
         Organization o = requireOrg();
-        mailer.send(emailNorm, "You are invited to join " + o.getName() + " on RevCheck", "Accept your invitation: " + mailer.baseUrl() + "/accept-invitation?token=" + token + "\n\nThis link expires in 7 days.");
+        mailer.send(emailNorm, "You are invited to join " + o.getName() + " on RevCheck", "Accept your invitation: " + mailer.baseUrl() + "/accept-invitation#token=" + token + "\n\nThis link expires in 7 days.");
         return ApiResponse.ok(i);
     }
 
     @PostMapping("/invitations/accept")
+    @Transactional
     public ApiResponse<AuthDtos.MembershipView> accept(@Valid @RequestBody AcceptInvite r) {
         Invitation i = invitations.findByTokenHash(SequenceService.sha256(r.token())).orElseThrow(() -> new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_TOKEN", "This invitation link is not valid."));
         if (i.getAcceptedAt() != null || i.getExpiresAt().isBefore(Instant.now())) throw new ApiException(org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_TOKEN", "This invitation has expired or was already used.");
+        usage.checkSeat(i.getOrganizationId());
         PasswordPolicy.validate(r.password());
         String emailNorm = PasswordPolicy.normalizeEmail(i.getEmail());
         if (!emailNorm.equalsIgnoreCase(i.getEmail())) throw ApiException.badRequest("This invitation was issued to a different email address.");
-        User u = users.findByEmailIgnoreCase(emailNorm).orElseGet(User::new);
-        boolean isNew = u.getId() == null;
+        if (users.findByEmailIgnoreCase(emailNorm).isPresent())
+            throw ApiException.conflict("ALREADY_REGISTERED","Ask the administrator to use Add member for an existing account.");
+        User u = new User();
         u.setEmail(emailNorm); u.setName(r.name().trim()); u.setPasswordHash(encoder.encode(r.password())); u.setEmailVerifiedAt(Instant.now());
         users.save(u);
-        Membership m = memberships.findByUserIdAndOrganizationId(u.getId(), i.getOrganizationId()).orElseGet(Membership::new);
+        Membership m = new Membership();
         m.setUserId(u.getId()); m.setOrganizationId(i.getOrganizationId()); m.setRole(i.getRole()); m.setDepartmentId(i.getDepartmentId()); m.setStatus("ACTIVE"); m.setInvitedBy(i.getInvitedBy());
         memberships.save(m);
         i.setAcceptedAt(Instant.now());
-        audit.log("INVITATION_ACCEPTED", "User", u.getId(), u.getEmail(), null, null);
+        audit.logSystem(i.getOrganizationId(), "INVITATION_ACCEPTED", "User", u.getId(), u.getEmail(), null);
         Organization o = organizations.findById(i.getOrganizationId()).orElseThrow();
         return ApiResponse.ok(new AuthDtos.MembershipView(o.getId(), o.getName(), m.getRole(), false, m.getDepartmentId(), "ACTIVE"));
     }

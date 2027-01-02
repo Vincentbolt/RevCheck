@@ -1,3 +1,5 @@
+import { professional } from '../../lib/plans';
+import { SectorExplorer, useSectorExample } from '../../components/SectorExplorer';
 import { OrderStory, ProductVideo } from '../../components/HomeShowcase';
 import { OrderMotif } from '../../components/OrderMotif';
 import { useEffect, useState } from 'react';
@@ -7,10 +9,10 @@ import {
   Bot, KeyRound, ScrollText, Eye, Webhook, Mail, Factory, Search, CheckCircle2, type LucideIcon,
 } from 'lucide-react';
 import { Reveal } from '../../components/motion';
+import { ChangeReview } from '../../components/ChangeReview';
 import { HomeWorkflow } from '../../components/HomeWorkflow';
 import '../../styles/home.css';
 
-const INDUSTRIES = ['Precision manufacturing', 'Metal fabrication', 'Industrial machinery', 'Electrical components', 'Automotive components', 'Industrial distribution', 'Electronics', 'Packaging', 'Textiles', 'Furniture'];
 const STEPS = [
   { title: 'Upload what the customer sent', desc: 'Review extracted order fields against the source. Rules run by default. AI is optional and drawing geometry requires engineering review.', log: ['PO-ASH-2026107 · 4 lines · review required', 'Linked to quotation QT-2026-000042', 'Revision R1 received on 20 Jan'] },
   { title: 'See exactly what changed', desc: 'Deterministic rules compare the order against the customer-accepted quotation. Every finding shows the expected value, the received value and the evidence.', log: ['CRITICAL · unit price 150.00 → 135.00', 'HIGH · delivery 45 → 30 days', 'HIGH · payment 30 → 90 days'] },
@@ -37,30 +39,31 @@ function Headline() {
     )}</span>)}</h1>;
 }
 
+
 export default function Landing() {
+  const {query} = useSectorExample();
+  const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
   useEffect(() => { document.title = 'RevCheck — Order verification for manufacturers'; }, []);
   return (
     <div>
       <section className="rc-hero">
         <div className="lp-wrap">
-          <Link to="/demo" className="rc-kicker"><span /> Manufacturing order verification <ArrowRight size={14}/></Link>
+          <a href="#sectors" className="rc-kicker"><span /> Order verification across five industries <ArrowRight size={14}/></a>
           <Headline />
           <p>Compare each purchase order with the customer-accepted quote. Catch price gaps, track revisions and bill for extra work.</p>
+          <Link to="/pricing" className="lp-mut">Professional · ₹{professional.inr.toLocaleString('en-IN')}/month · {professional.seats} users →</Link>
           <div className="rc-actions">
-            <Link to="/register" className="lp-btn">Start for free <ArrowRight size={16}/></Link>
-            <Link to="/demo" className="lp-btn lp-ghost">View demo <ClipboardList size={16}/></Link>
-            <Link to="/contact">Talk to sales</Link>
+            {restricted ? <a href="#change-review" className="lp-btn">Try AI review <ArrowRight size={16}/></a>
+              : <Link to={'/register'+query} className="lp-btn">Start 15-day free trial <ArrowRight size={16}/></Link>}
+            <Link to={'/demo'+query} className="lp-btn lp-ghost">View demo <ClipboardList size={16}/></Link>
+            {!restricted && <Link to="/contact">Talk to sales</Link>}
           </div>
         </div>
       </section>
+      <SectorExplorer />
       <div className="lp-wrap"><HomeWorkflow /></div>
+      <ChangeReview />
 
-      <div className="lp-wrap" style={{ paddingTop: 64, paddingBottom: 32 }}>
-        <p className="lp-mut text-center" style={{ marginBottom: 28 }}>Built for manufacturers, industrial suppliers and exporters in precision engineering, fabrication, machinery, electronics and automotive</p>
-        <div className="lp-marquee" aria-hidden="true">
-          <div>{[...INDUSTRIES, ...INDUSTRIES].map((n, i) => <span key={i}>{n}</span>)}</div>
-        </div>
-      </div>
 
       <section id="workflow" className="lp-wrap" style={{ paddingTop: 80 }}>
         <Reveal><h2>Read. Compare. Recover.</h2></Reveal>
@@ -106,13 +109,32 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="lp-wrap sx-proof" aria-label="Product comparison">
+        <Reveal>
+          <p className="lp-kicker">How RevCheck fits</p>
+          <h2>Follow the change beyond the PO.</h2>
+          <div className="lp-cells" style={{ '--n': 3 } as React.CSSProperties}>
+            <div><h3>Before</h3><p>Search email for the accepted price, confirm a revision by phone and remind accounts to bill it.</p></div>
+            <div><h3>With RevCheck</h3><p>Compare the accepted quote, route exceptions, record the customer decision and check approved charges against the invoice.</p></div>
+            <div><h3>Alongside accounting</h3><p>Keep your ledger. Import a mapped Tally invoice CSV and review any missed approved extras on Professional.</p></div>
+          </div>
+          <details><summary>How does this compare with other tools?</summary>
+            <p><a href="https://help.tallysolutions.com/sales-order-outstandings/">TallyPrime</a> tracks outstanding orders. <a href="https://www.usebourne.com/solutions/manufacturing/purchase-order-review/">Bourne</a> compares incoming orders with accepted offers. In RevCheck, follow a costed change through approval, invoicing and recorded payment. Compare all three on one real order before choosing.</p>
+          </details>
+          <details><summary>How can we test the value?</summary><p>Time your normal review and repeat it here, including corrections. Ask finance to confirm any additional charge collected. A flagged difference alone is not a saving.</p></details>
+          <details><summary>What can I try for free?</summary><p>The 15-day trial includes two users and 20 orders total. Upload documents, check extracted fields and compare a customer PO with the accepted quote. No card required. Approval workflows start on Starter. Invoice reconciliation starts on Professional.</p>
+            {restricted && <p>This private demo does not accept public registrations.</p>}
+          </details>
+          <details><summary>Who controls commercial decisions?</summary><p>Your team reviews uncertain fields and decides how to handle each exception. Changes, approvals and corrections leave a history for review.</p></details>
+        </Reveal>
+      </section>
       <section className="lp-cta" id="contact">
         <OrderMotif orbit />
         <Reveal>
           <div className="lp-wrap">
             <h2>Check your first order</h2>
             <p style={{ marginTop: 16, fontSize: 19 }}>Start with a quote and a customer PO.</p>
-            <Link to="/register" className="lp-btn">Get started for free <ArrowRight size={16} /></Link>
+            <Link to={(restricted ? '/demo' : '/register') + query} className="lp-btn">{restricted ? 'Explore the demo' : 'Start 15-day free trial'} <ArrowRight size={16} /></Link>
           </div>
         </Reveal>
       </section>

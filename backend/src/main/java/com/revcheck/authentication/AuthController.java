@@ -33,7 +33,7 @@ public class AuthController {
     public record ChangePasswordRequest(@NotBlank String currentPassword, @NotBlank String newPassword) {}
 
     @PostMapping("/register")
-    public ApiResponse<AuthDtos.AuthResponse> register(@Valid @RequestBody RegisterRequest req) {
+    public ApiResponse<AuthDtos.RegistrationResult> register(@Valid @RequestBody RegisterRequest req) {
         return ApiResponse.ok(auth.register(req.name(), req.email(), req.password(), req.companyName(), req.industry(), req.country(), req.currency()));
     }
 
@@ -131,7 +131,6 @@ public class AuthController {
     }
 
     private static String ip(HttpServletRequest req) {
-        String fwd = req.getHeader("X-Forwarded-For");
-        return fwd != null ? fwd.split(",")[0].trim() : req.getRemoteAddr();
+        return req.getRemoteAddr();
     }
 }

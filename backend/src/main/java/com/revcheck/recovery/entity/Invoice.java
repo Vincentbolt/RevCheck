@@ -40,5 +40,9 @@ public class Invoice extends TenantEntity {
     @Column(name = "source_document_id")
     private UUID sourceDocumentId;
 
-    public BigDecimal balance() { return total.subtract(paidAmount); }
+    @Column(name="credited_amount",nullable=false,precision=18,scale=2)
+    private BigDecimal creditedAmount = BigDecimal.ZERO;
+
+    @com.fasterxml.jackson.annotation.JsonProperty("balance")
+    public BigDecimal balance() { return total.subtract(paidAmount).subtract(creditedAmount); }
 }

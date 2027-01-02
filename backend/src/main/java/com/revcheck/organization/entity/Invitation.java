@@ -17,6 +17,7 @@ public class Invitation extends TenantEntity {
     private String email;
     private String role;
     private java.util.UUID departmentId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String tokenHash;
     private Instant expiresAt;
     private Instant acceptedAt;

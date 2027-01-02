@@ -69,6 +69,36 @@ public class PurchaseOrderController {
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:read')")
     public ApiResponse<PurchaseOrderService.Detail> get(@PathVariable UUID id) { return ApiResponse.ok(service.detail(id)); }
 
+    @PostMapping("/batch")
+    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
+    @org.springframework.transaction.annotation.Transactional
+    public ApiResponse<List<PurchaseOrder>> batch(@RequestBody List<PurchaseOrderService.OrderInput> batch) {
+        if (batch.isEmpty() || batch.size()>20)
+            throw com.revcheck.common.exception.ApiException.badRequest("Send between 1 and 20 orders.");
+        var numbers = new java.util.HashSet<String>();
+        var created = new java.util.ArrayList<PurchaseOrder>();
+        int lines=0;
+        for (var input : batch) {
+            if (input==null || input.number()==null || input.number().isBlank() || input.number().length()>40
+                    || !numbers.add(input.number().strip().toUpperCase(java.util.Locale.ROOT))
+                    || input.customerId()==null || !input.customerId().equals(batch.get(0).customerId())
+                    || input.currency()==null || !input.currency().matches("[A-Z]{3}") || !input.currency().equals(batch.get(0).currency())
+                    || input.quotationId()!=null || input.revisionLabel()!=null
+                    || input.lines()==null || input.lines().isEmpty() || input.lines().size()>200
+                    || (lines+=input.lines().size())>500)
+                throw com.revcheck.common.exception.ApiException.badRequest("Use distinct PO numbers for one customer and currency, up to 500 lines total.");
+            for(var row:input.lines()) {
+                if (row==null || row.description()==null || row.description().isBlank() || row.unit()==null || row.unit().isBlank()
+                        || row.quantity()==null || row.quantity().signum()<=0 || row.quantity().scale()>4
+                        || row.unitPrice()==null || row.unitPrice().signum()<0 || row.unitPrice().scale()>4
+                        || (row.discountPct()!=null && (row.discountPct().signum()<0 || row.discountPct().compareTo(java.math.BigDecimal.valueOf(100))>0)))
+                    throw com.revcheck.common.exception.ApiException.badRequest("Check the lines in "+input.number());
+            }
+            created.add(service.create(input));
+        }
+        return ApiResponse.ok(created);
+    }
+
     @PostMapping
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
     public ApiResponse<PurchaseOrder> create(@Valid @RequestBody PurchaseOrderService.OrderInput input, @RequestParam(required=false) Integer version) { return ApiResponse.ok(service.create(input, version)); }
@@ -155,12 +185,12 @@ public class PurchaseOrderController {
         return ApiResponse.ok(service.updateLine(id, lineId, input));
     }
 
+    public record ProductionUpdate(String status, java.math.BigDecimal progressPct) {}
+
     @PostMapping("/{id}/production")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
-    public ApiResponse<PurchaseOrder> production(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-        String status = (String) body.get("status");
-        java.math.BigDecimal progress = body.get("progressPct") == null ? null : new java.math.BigDecimal(body.get("progressPct").toString());
-        return ApiResponse.ok(service.updateProduction(id, status, progress));
+    public ApiResponse<PurchaseOrder> production(@PathVariable UUID id, @RequestBody ProductionUpdate body) {
+        return ApiResponse.ok(service.updateProduction(id, body.status(), body.progressPct()));
     }
 
     @PostMapping("/{id}/link-quotation")

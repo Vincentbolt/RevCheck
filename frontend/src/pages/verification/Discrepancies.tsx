@@ -309,6 +309,14 @@ export function DiscrepancyDrawer({ id, onClose }: { id: string | null; onClose:
             </div>
             {d.description && <p className="text-[13px] leading-relaxed text-slate-300">{d.description}</p>}
 
+            <details className="rounded-lg border border-white/10 p-3 text-sm">
+              <summary className="cursor-pointer font-medium">Draft a buyer clarification</summary>
+              <p className="my-2 text-xs">Review and copy the draft. Nothing is sent automatically.</p>
+              <textarea key={d.id} aria-label="Buyer clarification draft" className="w-full rounded border border-white/10 bg-transparent p-3" rows={7}
+                defaultValue={['Hello,', '', 'Please confirm the '+fieldLabel(d.fieldName)+' on '+(orderNumber || 'your purchase order')+'.',
+                  'Agreed quotation — '+(d.expectedValue || 'not specified'), 'Customer order — '+(d.receivedValue || 'not specified'),
+                  '', 'Please send a corrected order or confirm the requested change in writing so we can review any effect on price and delivery.'].join('\n')} />
+            </details>
             <Section title="Quoted vs received">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>

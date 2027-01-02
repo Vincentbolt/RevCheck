@@ -1,3 +1,4 @@
+import { INDUSTRIES } from '../../lib/industries';
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import AuthShell from '../../components/AuthShell';
@@ -5,14 +6,13 @@ import { useAuth } from '../../stores/auth';
 import { Button, Field, Input, Select, useToast } from '../../components/ui';
 import { errorMessage } from '../../api/client';
 
-const INDUSTRIES = [['PRECISION_MANUFACTURING', 'Precision manufacturing'], ['METAL_FABRICATION', 'Metal fabrication'], ['INDUSTRIAL_MACHINERY', 'Industrial machinery'], ['ELECTRICAL_COMPONENTS', 'Electrical components'], ['AUTOMOTIVE_COMPONENTS', 'Automotive components'], ['ELECTRONICS_MANUFACTURING', 'Electronics manufacturing'], ['INDUSTRIAL_DISTRIBUTION', 'Industrial distribution'], ['TEXTILE_EXPORTERS', 'Textile exporters'], ['PACKAGING_MANUFACTURERS', 'Packaging manufacturers'], ['FURNITURE_MANUFACTURING', 'Furniture manufacturing']];
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'];
 
 export default function Register() {
   const { register } = useAuth();
   const { push } = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '', companyName: '', industry: 'PRECISION_MANUFACTURING', country: 'India', currency: 'INR' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', companyName: '', industry: INDUSTRIES.find(([id]) => id === new URLSearchParams(window.location.search).get('sector'))?.[0] ?? 'PRECISION_MANUFACTURING', country: 'India', currency: 'INR' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -27,7 +27,10 @@ export default function Register() {
     if (Object.keys(errs).length) return;
     setLoading(true);
     try {
-      await register(form);
+      if (await register(form) === 'pending') {
+        navigate('/login', { replace: true, state: { pendingEmail: form.email } });
+        return;
+      }
       push('success', 'Organization created. Welcome to RevCheck.');
       navigate('/onboarding', { replace: true });
     } catch (err) {
@@ -37,7 +40,7 @@ export default function Register() {
   };
 
   return (
-    <AuthShell title="Create your organization" subtitle="Start with a free evaluation — 20 orders, no card required.">
+    <AuthShell title="Create your organization" subtitle="Start your 15-day free trial with 20 orders. No card required.">
       <form className="space-y-4" onSubmit={submit} noValidate>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Your name" required error={errors.name}><Input value={form.name} onChange={set('name')} autoComplete="name" required /></Field>

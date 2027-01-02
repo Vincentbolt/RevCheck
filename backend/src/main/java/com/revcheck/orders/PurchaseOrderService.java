@@ -259,13 +259,19 @@ public class PurchaseOrderService {
     @Transactional
     public PurchaseOrder updateProduction(UUID id, String status, BigDecimal progressPct) {
         PurchaseOrder po = require(id);
+        if (!Set.of("APPROVED", "IN_PRODUCTION").contains(po.getStatus()))
+            throw ApiException.conflict("NOT_APPROVED", "Approve this order before updating production.");
+        if (status == null && progressPct == null) throw ApiException.badRequest("Provide a production update.");
+        if (progressPct != null && (progressPct.signum() < 0 || progressPct.compareTo(BigDecimal.valueOf(100)) > 0))
+            throw ApiException.badRequest("Production progress must be between 0 and 100.");
         if (status != null) {
             if (!Set.of("NOT_STARTED", "IN_PROGRESS", "COMPLETED", "PAUSED").contains(status)) throw ApiException.badRequest("Unknown production status.");
             if ("IN_PROGRESS".equals(status) && po.getProductionStartedAt() == null) po.setProductionStartedAt(Instant.now());
             po.setProductionStatus(status);
         }
-        if (progressPct != null) po.setProductionProgressPct(progressPct.max(BigDecimal.ZERO).min(new BigDecimal("100")));
-        if ("IN_PROGRESS".equals(po.getProductionStatus()) && "RECEIVED".equals(po.getStatus())) po.setStatus("IN_PRODUCTION");
+        if ("COMPLETED".equals(po.getProductionStatus())) po.setProductionProgressPct(BigDecimal.valueOf(100));
+        else if ("NOT_STARTED".equals(po.getProductionStatus())) po.setProductionProgressPct(BigDecimal.ZERO);
+        else if (progressPct != null) po.setProductionProgressPct(progressPct);
         orders.save(po);
         audit.log("PRODUCTION_STATUS_UPDATED", "PurchaseOrder", po.getId(), po.getNumber(), null, null);
         return po;

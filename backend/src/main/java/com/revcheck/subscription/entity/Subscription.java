@@ -24,6 +24,8 @@ public class Subscription extends TenantEntity {
     private Instant currentPeriodEnd = Instant.now().plus(30, java.time.temporal.ChronoUnit.DAYS);
     @Column(name = "trial_ends_at")
     private Instant trialEndsAt;
+    @Column(name = "reminder_days")
+    private Integer reminderDays;
     @Column(name = "cancel_at_period_end", nullable = false)
     private boolean cancelAtPeriodEnd = false;
     @Column(name = "cancelled_at")
@@ -32,4 +34,8 @@ public class Subscription extends TenantEntity {
     private String externalRef;
     @Column(name = "discount_code")
     private String discountCode;
+    @Column(name = "next_plan_id")
+    private java.util.UUID nextPlanId;
+    @Column(name = "next_cycle")
+    private String nextCycle;
 }

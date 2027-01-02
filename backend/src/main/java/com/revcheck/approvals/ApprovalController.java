@@ -74,7 +74,7 @@ public class ApprovalController {
     public ApiResponse<List<ApprovalPolicy>> policies() { return ApiResponse.list(service.policies()); }
 
     @PostMapping("/policies")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:rules:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:rules:write')) and @usageService.allowed('APPROVALS')")
     public ApiResponse<ApprovalPolicy> createPolicy(@Valid @RequestBody PolicyRequest r) {
         ApprovalPolicy p = new ApprovalPolicy();
         apply(p, r);
@@ -82,7 +82,7 @@ public class ApprovalController {
     }
 
     @PutMapping("/policies/{id}")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:rules:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:rules:write')) and @usageService.allowed('APPROVALS')")
     public ApiResponse<ApprovalPolicy> updatePolicy(@PathVariable UUID id, @Valid @RequestBody PolicyRequest r) {
         ApprovalPolicy p = service.policies().stream().filter(x -> x.getId().equals(id)).findFirst().orElseThrow(() -> ApiException.notFound("Approval policy"));
         apply(p, r);

@@ -18,12 +18,21 @@ import java.util.UUID;
 public class SubscriptionController {
     private final SubscriptionService service;
     private final UsageService usage;
+    private final InvoiceCheckout checkout;
+
+    @PostMapping("/billing/{id}/checkout")
+    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:subscription:write')")
+    public ApiResponse<String> checkout(@PathVariable UUID id) {
+        return ApiResponse.ok(checkout.link(UserPrincipal.current().organizationId(), id));
+    }
 
     public record ChangeRequest(@NotBlank String planCode, String billingCycle, String discountCode) {}
 
     @GetMapping
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:subscription:read')")
-    public ApiResponse<Map<String, Object>> get() { return ApiResponse.ok(service.view(UserPrincipal.current().organizationId())); }
+    public ApiResponse<Map<String, Object>> get() { var view = new java.util.LinkedHashMap<>(service.view(UserPrincipal.current().organizationId()));
+        view.put("checkoutEnabled", checkout.configured());
+        return ApiResponse.ok(view); }
 
     @GetMapping("/usage")
     public ApiResponse<Map<String, Object>> usageView() { return ApiResponse.ok(usage.usage(UserPrincipal.current().organizationId())); }
@@ -32,14 +41,18 @@ public class SubscriptionController {
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:subscription:write')")
     public ApiResponse<Map<String, Object>> change(@Valid @RequestBody ChangeRequest r) {
         service.changePlan(UserPrincipal.current().organizationId(), r.planCode(), r.billingCycle(), r.discountCode());
-        return ApiResponse.ok(service.view(UserPrincipal.current().organizationId()));
+        var view = new java.util.LinkedHashMap<>(service.view(UserPrincipal.current().organizationId()));
+        view.put("checkoutEnabled", checkout.configured());
+        return ApiResponse.ok(view);
     }
 
     @PostMapping("/cancel")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:subscription:write')")
     public ApiResponse<Map<String, Object>> cancel(@RequestBody Map<String, Boolean> body) {
         service.cancel(UserPrincipal.current().organizationId(), Boolean.TRUE.equals(body.get("atPeriodEnd")));
-        return ApiResponse.ok(service.view(UserPrincipal.current().organizationId()));
+        var view = new java.util.LinkedHashMap<>(service.view(UserPrincipal.current().organizationId()));
+        view.put("checkoutEnabled", checkout.configured());
+        return ApiResponse.ok(view);
     }
 
     /** Development-only simulated payment (provider=DEV). Disabled when revcheck.payments.dev-mode=false. */

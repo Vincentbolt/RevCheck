@@ -199,7 +199,7 @@ Notes: "NL" and "NV" are statements about my research, not about the products. R
 
 1. **The quotation is the baseline, and money is the output.** The enterprise platforms I reviewed describe getting orders *into the ERP* correctly (Conexiom, Workist, Kanverse). The point tools that compare PO to quote (9catalyst, Offhand) present differences. RevCheck's brief goes further: it prices each discrepancy (financial exposure, margin deterioration) and follows the money through change requests, unbilled work and invoice reconciliation. None of the pages reviewed describe that full chain; treat that as a hypothesis to validate in every competitive deal, not a proven gap.
 
-2. **Serving the SME that the category ignores.** Conexiom, Esker, Workist and Offhand sell by quote; third-party estimates put Conexiom and Esker at tens of thousands of dollars a year. EchoVera states it is not a fit for low-volume operations. RevCheck's published tiers start at ₹4,999 / $99 with a free evaluation, which is a different buyer: the 20–250-person manufacturer without an order-automation budget.
+2. **Serving the SME that the category ignores.** Conexiom, Esker, Workist and Offhand sell by quote; third-party estimates put Conexiom and Esker at tens of thousands of dollars a year. EchoVera states it is not a fit for low-volume operations. RevCheck's published tiers start at ₹1,350 / $20 with a free evaluation, which is a different buyer: the 20–250-person manufacturer without an order-automation budget.
 
 3. **No ERP project required.** KanchanFlow, MRPeasy, Odoo and ERPNext require the customer to run (or migrate to) the system. Conexiom and Workist require ERP integration. RevCheck can be adopted by a single sales or commercial manager alongside the existing ERP.
 

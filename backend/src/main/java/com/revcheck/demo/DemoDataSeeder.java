@@ -99,8 +99,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     @Value("${revcheck.demo.seed:true}") boolean seedEnabled;
     @Value("${revcheck.demo.generate-samples:true}") boolean generateSamples;
     @Value("${revcheck.demo.samples-dir:../sample-documents}") String samplesDir;
-    @Value("${revcheck.bootstrap.platform-admin-email:admin@revcheck.demo}") String adminEmail;
-    @Value("${revcheck.bootstrap.platform-admin-password:RevCheck@Admin2026}") String adminPassword;
+    @Value("${revcheck.bootstrap.platform-admin-email:}") String adminEmail;
+    @Value("${revcheck.bootstrap.platform-admin-password:}") String adminPassword;
 
     record OrgSpec(String name, String slug, String industry, String country, String currency, String tz, String city, int customers, int quotations, int verifiedOrders,
                    List<String[]> extraRoles) {}
@@ -109,11 +109,11 @@ public class DemoDataSeeder implements ApplicationRunner {
             new OrgSpec("Ashoka Precision Works Pvt Ltd", "ashoka-precision", "PRECISION_MANUFACTURING", "India", "INR", "Asia/Kolkata", "Coimbatore", 18, 40, 34,
                     List.of(new String[]{"SALES_MANAGER", "Meera Krishnan"}, new String[]{"ESTIMATION_ENGINEER", "Rahul Nair"}, new String[]{"PRODUCTION_MANAGER", "Vijay Kumar"},
                             new String[]{"QUALITY_ENGINEER", "Anjali Menon"}, new String[]{"FINANCE_MANAGER", "Suresh Babu"}, new String[]{"PROCUREMENT_MANAGER", "Deepak Raj"}, new String[]{"AUDITOR", "Lakshmi Narayanan"})),
-            new OrgSpec("Thames Fabrication Ltd", "thames-fabrication", "METAL_FABRICATION", "United Kingdom", "GBP", "Europe/London", "Sheffield", 6, 7, 5,
+            new OrgSpec("Thames Packaging (Demo)", "thames-packaging", "PACKAGING_MANUFACTURERS", "United Kingdom", "GBP", "Europe/London", "Sheffield", 6, 7, 5,
                     List.of(new String[]{"SALES_MANAGER", "Oliver Hughes"}, new String[]{"FINANCE_MANAGER", "Emily Carter"}, new String[]{"PRODUCTION_MANAGER", "James O'Neill"})),
-            new OrgSpec("Gulf Industrial Machinery LLC", "gulf-machinery", "INDUSTRIAL_MACHINERY", "United Arab Emirates", "AED", "Asia/Dubai", "Sharjah", 5, 5, 4,
+            new OrgSpec("Gulf Textile Exports (Demo)", "gulf-textiles", "TEXTILE_EXPORTERS", "United Arab Emirates", "AED", "Asia/Dubai", "Sharjah", 5, 5, 4,
                     List.of(new String[]{"SALES_MANAGER", "Fatima Al Zaabi"}, new String[]{"QUALITY_ENGINEER", "Rohit Sharma"}, new String[]{"ESTIMATION_ENGINEER", "Arun Prasad"})),
-            new OrgSpec("Rheinwerk Elektronik GmbH", "rheinwerk-elektronik", "ELECTRONICS_MANUFACTURING", "Germany", "EUR", "Europe/Berlin", "Stuttgart", 4, 4, 3,
+            new OrgSpec("Rheinwerk Elektronik GmbH", "rheinwerk-elektronik", "ELECTRICAL_COMPONENTS", "Germany", "EUR", "Europe/Berlin", "Stuttgart", 4, 4, 3,
                     List.of(new String[]{"SALES_MANAGER", "Lena Hoffmann"}, new String[]{"FINANCE_MANAGER", "Markus Weber"}, new String[]{"REVIEWER", "Jonas Becker"})),
             new OrgSpec("Pacific Automotive Components Inc", "pacific-automotive", "AUTOMOTIVE_COMPONENTS", "United States", "USD", "America/Chicago", "Detroit", 3, 3, 2,
                     List.of(new String[]{"SALES_MANAGER", "Sarah Mitchell"}, new String[]{"PRODUCTION_MANAGER", "David Thompson"}, new String[]{"FINANCE_MANAGER", "Karen Lewis"}))
@@ -121,10 +121,14 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private final org.springframework.transaction.support.TransactionTemplate tx;
 
+    @Value("${revcheck.bootstrap.enabled:false}") boolean bootstrapEnabled;
+
     @Override
     public void run(ApplicationArguments args) {
+        if (bootstrapEnabled || (seedEnabled && !adminEmail.isBlank() && !adminPassword.isBlank())) {
+            tx.executeWithoutResult(st -> bootstrapPlatformAdmin());
+        }
         if (!seedEnabled) { log.info("Demo seed disabled"); return; }
-        tx.executeWithoutResult(st -> bootstrapPlatformAdmin());
         if (organizations.findBySlug("ashoka-precision").isPresent()) { log.info("Demo organizations already present — skipping seed"); return; }
         long start = System.currentTimeMillis();
         AtomicInteger totals = new AtomicInteger();
@@ -133,7 +137,12 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private void bootstrapPlatformAdmin() {
-        if (users.findByEmailIgnoreCase(adminEmail).isPresent()) return;
+        var existing = users.findByEmailIgnoreCase(adminEmail);
+        if (existing.isPresent()) {
+            if (!existing.get().isPlatformAdmin()) throw new IllegalStateException("Administrator address already belongs to an ordinary account");
+            return;
+        }
+        if (adminEmail.isBlank() || adminPassword.isBlank()) throw new IllegalStateException("Set platform administrator credentials");
         User admin = new User();
         admin.setEmail(adminEmail.toLowerCase());
         admin.setName("RevCheck Platform Admin");
@@ -141,7 +150,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         admin.setPlatformAdmin(true);
         admin.setEmailVerifiedAt(Instant.now());
         users.save(admin);
-        log.info("Created platform administrator {}", adminEmail);
+        log.info("Created platform administrator");
     }
 
     // ───────────────────────── Organization seeding (each unit commits independently) ─────────────────────────
@@ -207,8 +216,8 @@ public class DemoDataSeeder implements ApplicationRunner {
         asUser(orgId, owner.getId(), Role.OWNER, () -> {
             rules.applyIndustryTemplate(spec.industry());
             seedApprovalPolicies(spec);
-            mats[0] = seedMaterials(primary ? 40 : 4, spec.currency());
-            prods[0] = seedProducts(primary ? 70 : spec.customers() * 2, spec.currency(), mats[0]);
+            mats[0] = seedMaterials(primary ? 40 : 4, spec.industry());
+            prods[0] = seedProducts(primary ? 70 : spec.customers() * 2, spec.industry(), mats[0]);
             custs[0] = seedCustomers(spec, Map.of());
             for (Customer c : custs[0]) for (int k = 0; k < Math.min(3, prods[0].size()); k++) {
                 ProductCustomerMapping map = new ProductCustomerMapping();
@@ -246,25 +255,37 @@ public class DemoDataSeeder implements ApplicationRunner {
             final int k = n++;
             runUnit("lifecycle " + k, () -> asUser(ctx.orgId(), ctx.ownerId(), Role.OWNER, () -> {
                 if (k % 7 == 0) { if ("PENDING".equals(orderRepository.findById(id).map(PurchaseOrder::getVerificationStatus).orElse("VERIFIED"))) verification.verify(id); orders.submitForApproval(id); }
-                else if (k % 5 == 0) orders.updateProduction(id, "IN_PROGRESS", BigDecimal.valueOf(20 + RND.nextInt(70)));
-                else if (k % 11 == 3) orders.updateProduction(id, "COMPLETED", BigDecimal.valueOf(100));
                 if (k % 4 == 1 && k < 32) seedRevision(ctx, id);
             }));
         }
         int crTarget = ctx.primary() ? 17 : 2;
-        for (int i = 0; i < crTarget && i < orderIds.size(); i++) {
-            final int stage = i % 5;
-            UUID id = orderIds.get(i * 2 % orderIds.size());
-            runUnit("change request " + i, () -> asUser(ctx.orgId(), ctx.ownerId(), Role.OWNER, () -> seedChangeRequest(ctx, id, stage)));
-        }
         int invTarget = ctx.primary() ? 38 : 4;
         int made = 0;
         for (UUID id : orderIds) {
             if (made >= invTarget) break;
             PurchaseOrder po = orderRepository.findById(id).orElse(null);
             if (po == null) continue;
-            if (!"IN_PROGRESS".equals(po.getProductionStatus()) && !"COMPLETED".equals(po.getProductionStatus()) && !Set.of("APPROVED", "IN_PRODUCTION", "VERIFIED").contains(po.getStatus())) continue;
+            if (!"VERIFIED".equals(po.getVerificationStatus()) || "UNDER_VERIFICATION".equals(po.getStatus())) continue;
+            // Keep pending examples intact. Exercise the real routing and decisions for the invoice fixtures.
+            if ("VERIFIED".equals(po.getStatus())) {
+                runUnit("approve demo order " + id, () -> asUser(ctx.orgId(), ctx.ownerId(), Role.OWNER, () -> {
+                    orders.submitForApproval(id);
+                    for (int step = 0; step < 3; step++) {
+                        var next = approvals.flows("PENDING").stream()
+                                .flatMap(f -> f.tasks().stream())
+                                .filter(t -> id.equals(t.entityId()) && "PENDING".equals(t.status())).findFirst();
+                        if (next.isEmpty()) break;
+                        approvals.decide(next.get().id(), true, "Sample order reviewed for the invoice walkthrough");
+                    }
+                }));
+            }
+            var status = orderRepository.findById(id).map(PurchaseOrder::getStatus).orElse("");
+            if (!Set.of("APPROVED", "IN_PRODUCTION", "COMPLETED").contains(status)) continue;
             final int k = made++;
+            if (k < crTarget) {
+                runUnit("change request " + k, () -> asUser(ctx.orgId(), ctx.ownerId(), Role.OWNER,
+                        () -> seedChangeRequest(ctx, id, k % 5)));
+            }
             runUnit("invoice " + k, () -> asUser(ctx.orgId(), ctx.ownerId(), Role.OWNER, () -> seedInvoice(ctx, id, k)));
         }
         UUID finance = ctx.roleUsers().getOrDefault("FINANCE_MANAGER", ctx.ownerId());
@@ -273,7 +294,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             BenefitRecord b2 = benefits.createManual(ctx.orgId(), "PROFIT_PROTECTED", new BigDecimal(ctx.primary() ? "2100000" : "95000"), null, "Price and quantity discrepancies corrected before acceptance (demo)");
             BenefitRecord b3 = benefits.createManual(ctx.orgId(), "HOURS_SAVED", null, new BigDecimal(ctx.primary() ? "640" : "75"), "Manual comparison effort avoided (demo)");
             benefits.createManual(ctx.orgId(), "PROFIT_PROTECTED", new BigDecimal(ctx.primary() ? "640000" : "22000"), null, "Awaiting finance verification (demo)");
-            for (BenefitRecord b : List.of(b1, b2, b3)) if (b != null) benefits.decide(b.getId(), true, null);
+            for (BenefitRecord b : List.of(b1, b2, b3)) if (b != null) benefits.decide(b.getId(), true, "DEMO-" + b.getId());
         }));
         if (ctx.primary()) {
             Path dir = generateSampleDocuments(ctx);
@@ -328,7 +349,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             if (scenario == 4 && ol.isEmpty()) rev = "V" + (1 + RND.nextInt(3));
             if (scenario == 5 && ol.isEmpty()) finish = "Hot-dip galvanised";
             if (scenario == 6 && ol.isEmpty()) disc = new BigDecimal("5");
-            if (scenario == 7 && ol.isEmpty() && qd.lines().size() > 1) continue;
+            if (scenario == 7 && ql == qd.lines().get(0) && qd.lines().size() > 1) continue;
             ol.add(new PurchaseOrderService.LineInput(ql.getProductId(), ql.getDescription(), ql.getPartNumber(), ql.getCustomerPartNumber(), material, ql.getDrawingNumber(), rev, ql.getTolerances(), finish, qty, ql.getUnit(), price, disc, null, null, null, null, null, null, null, null));
         }
         if (scenario == 8 && !ctx.prods().isEmpty()) {
@@ -377,7 +398,9 @@ public class DemoDataSeeder implements ApplicationRunner {
 
     private void seedInvoice(Ctx ctx, UUID id, int k) {
         PurchaseOrder po = orders.require(id);
-        var inv = invoices.createFromOrder(id, po.getTotal().multiply(new BigDecimal("0.18")), k % 3 != 0);
+        if (k % 5 == 0) orders.updateProduction(id, "IN_PROGRESS", BigDecimal.valueOf(20 + RND.nextInt(70)));
+        else if (k % 4 == 3) orders.updateProduction(id, "COMPLETED", BigDecimal.valueOf(100));
+        var inv = invoices.createFromOrder(id, po.getTotal().multiply(new BigDecimal("0.18")).setScale(2, RoundingMode.HALF_UP), k % 3 != 0);
         if (inv.balance().signum() <= 0) return;
         if (k % 4 == 0) invoices.recordPayment(inv.getId(), inv.balance(), "BANK_TRANSFER", "NEFT-" + (9000 + k));
         else if (k % 4 == 1) invoices.recordPayment(inv.getId(), inv.balance().multiply(new BigDecimal("0.5")).setScale(2, RoundingMode.HALF_UP), "BANK_TRANSFER", "NEFT-" + (9000 + k));
@@ -405,8 +428,14 @@ public class DemoDataSeeder implements ApplicationRunner {
         approvals.savePolicy(p);
     }
 
-    private List<Material> seedMaterials(int n, String currency) {
+    private List<Material> seedMaterials(int n, String industry) {
         String[] grades = {"SS304", "SS316", "SS316L", "EN19", "EN24", "EN8", "MS IS2062", "Al 6061", "Al 7075", "Brass CZ121", "Copper C110", "EN353", "SAE 4140", "20MnCr5", "SS410", "Ti-6Al-4V", "Duplex 2205", "ABS", "POM", "Nylon 6", "PP", "PC", "FR4", "CRCA", "GI", "HSLA", "EN9", "SS202", "Al 5083", "Al 6082", "Bronze", "EN31", "EN36", "SS431", "EN47", "IS 5986", "Al 6063", "Copper C101", "MS IS1079", "SAE 8620"};
+        grades = switch (industry) {
+            case "PACKAGING_MANUFACTURERS" -> new String[]{"Kraft 180 GSM", "FBB 300 GSM", "B flute", "Duplex board"};
+            case "TEXTILE_EXPORTERS" -> new String[]{"Cotton 180 GSM", "Cotton 220 GSM", "Linen", "Cotton blend"};
+            case "ELECTRICAL_COMPONENTS" -> new String[]{"Cu C110", "Al 6061", "XLPE", "Copper"};
+            default -> grades;
+        };
         List<Material> out = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             Material m = new Material();
@@ -422,10 +451,17 @@ public class DemoDataSeeder implements ApplicationRunner {
         return out;
     }
 
-    private List<Product> seedProducts(int n, String currency, List<Material> mats) {
+    private List<Product> seedProducts(int n, String industry, List<Material> mats) {
         String[] names = {"Flange DN50", "Shaft 25x200", "Mounting bracket", "Gear housing", "Spacer ring", "CNC turned pin", "Weldment frame", "Bearing block", "Shaft coupling", "Pump casing",
                 "Valve body", "Heat sink", "Terminal block", "Connector plate", "Shaft sleeve", "Hub assembly", "Lever arm", "Spring seat", "Pivot pin", "Drive collar"};
         String[] finishes = {"Pickled", "Hot-dip galvanised", "Zinc-nickel plated", "Anodised", "Passivated", "Powder coated black", "Machined as-is"};
+        names = switch (industry) {
+            case "PACKAGING_MANUFACTURERS" -> new String[]{"Mailer", "Printed carton", "Shipping box", "Display sleeve"};
+            case "TEXTILE_EXPORTERS" -> new String[]{"Crew neck tee", "Jersey top", "Woven shirt", "Polo shirt"};
+            case "ELECTRICAL_COMPONENTS" -> new String[]{"Busbar", "Control panel", "Cable harness", "Terminal block"};
+            case "AUTOMOTIVE_COMPONENTS" -> new String[]{"Drive gear", "Hub", "Brake pin", "Axle spacer"};
+            default -> names;
+        };
         List<Product> out = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             Product p = new Product();
@@ -433,7 +469,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             String nm = names[i % names.length] + (i >= names.length ? " " + (i / names.length + 1) : "");
             p.setName(nm);
             p.setDescription("Manufactured component: " + nm);
-            p.setCategory(i % 3 == 0 ? "Machined components" : i % 3 == 1 ? "Fabrications" : "Assemblies");
+            p.setCategory(industry.replace('_', ' '));
             p.setUnit("PCS");
             if (!mats.isEmpty()) p.setMaterialId(mats.get(i % mats.size()).getId());
             p.setStandardCost(BigDecimal.valueOf(180 + RND.nextInt(600)).setScale(2, RoundingMode.HALF_UP));
@@ -445,8 +481,16 @@ public class DemoDataSeeder implements ApplicationRunner {
             p.setDrawingNumber("DRG-" + String.format("%04d", 100 + i));
             p.setDrawingRevision("V" + (1 + RND.nextInt(3)));
             p.setSpecification("Material: " + (mats.isEmpty() ? "SS304" : mats.get(i % mats.size()).getGrade()));
-            p.setTolerances("±0.05 mm on critical dimensions");
-            p.setFinish(finishes[i % finishes.length]);
+            p.setTolerances(switch (industry) {
+                case "TEXTILE_EXPORTERS" -> "Size chart ±1 cm";
+                case "PACKAGING_MANUFACTURERS" -> "Die cut ±1 mm";
+                default -> "±0.05 mm on critical dimensions";
+            });
+            p.setFinish(switch (industry) {
+                case "TEXTILE_EXPORTERS" -> "Prewashed";
+                case "PACKAGING_MANUFACTURERS" -> "Matte print";
+                default -> finishes[i % finishes.length];
+            });
             p.setMinOrderQty(BigDecimal.valueOf(50));
             products.save(p);
             out.add(p);
@@ -455,15 +499,14 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private List<Customer> seedCustomers(OrgSpec spec, Map<String, UUID> dep) {
-        String[] names = {"Tata Motors Auxiliary Unit", "Renault Nissan Automotive India", "Ashok Leyland Components Division", "Bosch Limited", "Wabco India", "Eicher Motors", "Kirloskar Oil Engines", "Sundaram Fasteners", "LMW Machine Tools", "Tractor and Farm Equipment Ltd", "Hyundai Motor India", "TVS Motor Company", "Thermax Limited", "Godrej Process Equipment", "Larsen & Toubro Valves", "Sulzer Pumps India", "Siemens Limited", "GE Aviation Services India", "JCB India", "Caterpillar India"};
         List<Customer> out = new ArrayList<>();
         for (int i = 0; i < spec.customers(); i++) {
             Customer c = new Customer();
             c.setCode("CUST-" + String.format("%03d", i + 1));
-            c.setName(names[i % names.length]);
-            c.setLegalName(names[i % names.length] + " Pvt Ltd");
-            c.setEmail("purchase@" + names[i % names.length].toLowerCase().replaceAll("[^a-z0-9]+", "") + ".example");
-            c.setPhone("+91 422 " + String.format("%07d", 2200000 + i * 137));
+            String label = "Sample buyer " + spec.city() + " " + (i + 1);
+            c.setName(label);
+            c.setLegalName(label);
+            c.setEmail("buyer-" + (i+1) + "@" + spec.slug() + ".example");
             c.setBillingAddress(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("line1", (12 + i) + " Industrial Estate Road").put("city", spec.city()).put("country", spec.country()));
             c.setShippingAddress(new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("line1", "Stores, Gate " + (1 + i % 4)).put("city", spec.city()).put("country", spec.country()));
             c.setCurrency(spec.currency());

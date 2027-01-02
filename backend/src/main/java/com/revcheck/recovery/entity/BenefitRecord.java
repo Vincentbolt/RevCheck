@@ -34,4 +34,6 @@ public class BenefitRecord extends TenantEntity {
     private Instant verifiedAt;
     @Column(name = "rejection_reason", length = 300)
     private String rejectionReason;
+    @Column(name = "evidence_ref", length = 120)
+    private String evidenceRef;
 }

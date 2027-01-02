@@ -1,3 +1,4 @@
+import { INDUSTRIES } from '../../lib/industries';
 import { api, errorMessage } from '../../api/client';
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,7 +6,6 @@ import { ArrowRight, Check, Copy, Info } from 'lucide-react';
 import { Reveal } from '../../components/motion';
 
 const COUNTRIES = ['India', 'United Arab Emirates', 'Singapore', 'United Kingdom', 'United States', 'Australia', 'Canada', 'Germany', 'France', 'Netherlands', 'Switzerland', 'Italy', 'Spain', 'Sweden', 'Norway', 'Denmark', 'Poland', 'Ireland', 'Belgium', 'Austria', 'Portugal', 'Czechia', 'Turkey', 'Saudi Arabia', 'Qatar', 'Oman', 'Bahrain', 'Kuwait', 'Israel', 'South Africa', 'Egypt', 'Nigeria', 'Kenya', 'Morocco', 'Bangladesh', 'Sri Lanka', 'Nepal', 'Pakistan', 'Thailand', 'Vietnam', 'Malaysia', 'Indonesia', 'Philippines', 'Japan', 'South Korea', 'China', 'Taiwan', 'Hong Kong', 'Mexico', 'Brazil', 'Argentina', 'Chile', 'Colombia', 'Peru', 'Other'];
-const INDUSTRIES = ['Precision manufacturing', 'Metal fabrication', 'Industrial machinery', 'Electrical and electronics', 'Automotive components', 'Aerospace components', 'Industrial distribution', 'Packaging', 'Textiles', 'Furniture', 'Other'];
 const VOLUMES = ['Under 20', '20–50', '51–100', '101–200', '201–500', '501–2,000', 'More than 2,000', 'Not sure'];
 
 
@@ -29,6 +29,8 @@ function validate(f: Form): Errors {
 function summary(f: Form) {
   return ['RevCheck — sales request', `Name: ${f.name}`, `Work email: ${f.email}`, `Company: ${f.company}`, `Country: ${f.country}`, `Industry: ${f.industry}`, `Monthly order volume: ${f.volume}`, `Message: ${f.message.trim() || '—'}`].join('\n');
 }
+
+const sectors = INDUSTRIES.map(([, label]) => label);
 
 export default function ContactSales() {
   const [form, setForm] = useState<Form>(EMPTY);
@@ -105,7 +107,7 @@ export default function ContactSales() {
               <p className="lp-help" style={{ marginTop: 16 }}>Prefer to evaluate first? <Link to="/register" style={{ color: 'var(--acc)', textDecoration: 'underline' }}>Start the free evaluation</Link> of 20 orders without contacting anyone.</p>
             </div>
             <div>
-              <pre className="lp-code" style={{ marginTop: 0, fontSize: 13, whiteSpace: 'pre-wrap' }}>{summary(submitted)}</pre>
+              <pre className="lp-code" style={{ marginTop: 0, fontSize: 14, whiteSpace: 'pre-wrap' }}>{summary(submitted)}</pre>
             </div>
           </div>
         ) : (
@@ -115,7 +117,7 @@ export default function ContactSales() {
               {field('Work email', 'email', <input {...inputProps('email')} type="email" inputMode="email" autoComplete="email" placeholder="name@company.com" />)}
               {field('Company', 'company', <input {...inputProps('company')} autoComplete="organization" />)}
               {field('Country', 'country', <select {...inputProps('country')}><option value="">Select a country</option>{COUNTRIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
-              {field('Industry', 'industry', <select {...inputProps('industry')}><option value="">Select an industry</option>{INDUSTRIES.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
+              {field('Industry', 'industry', <select {...inputProps('industry')}><option value="">Select an industry</option>{sectors.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
               {field('Monthly order volume', 'volume', <select {...inputProps('volume')}><option value="">Select a range</option>{VOLUMES.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
               <div className="full">
                 {field('What would you like to solve?', 'message', <textarea {...inputProps('message')} rows={5} placeholder="Example: customers send revised POs with lower prices and extra requirements that we never bill." />, false)}

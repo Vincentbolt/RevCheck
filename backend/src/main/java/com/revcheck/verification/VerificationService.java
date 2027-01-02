@@ -36,6 +36,7 @@ import java.math.BigDecimal;
 @Service
 @RequiredArgsConstructor
 public class VerificationService {
+    private final com.revcheck.common.PackSizes packs;
     private final PurchaseOrderRepository orders;
     private final PurchaseOrderLineRepository poLines;
     private final OrderLineCostRepository costs;
@@ -73,7 +74,16 @@ public class VerificationService {
         Map<UUID, OrderLineCost> cm = new HashMap<>();
         for (OrderLineCost c : costs.findByPurchaseOrderLineIdIn(pl.stream().map(PurchaseOrderLine::getId).toList())) cm.put(c.getPurchaseOrderLineId(), c);
         Map<String, BusinessRule> ruleMap = new HashMap<>();
-        for (BusinessRule r : rules.findByOrganizationIdAndIsActiveTrue(org)) ruleMap.put(r.getCode(), r);
+        for (BusinessRule r : rules.findByOrganizationIdOrderByCategoryAscCodeAsc(org)) ruleMap.put(r.getCode(), r);
+        // A transient default adapts immediately, without rewriting any organisation overrides.
+        ruleMap.computeIfAbsent("PRICE_VARIANCE", code -> {
+            String industry = organizations.findById(org).map(o -> o.getIndustry()).orElse("");
+            BusinessRule rule = new BusinessRule();
+            rule.setActive(true);
+            rule.setSeverity("CRITICAL");
+            rule.setTolerancePct(BusinessRuleService.industryTolerance(industry, code, new BigDecimal("0.5")));
+            return rule;
+        });
         Map<UUID, Material> mat = new HashMap<>();
         materials.findByOrganizationId(org).forEach(m -> mat.put(m.getId(), m));
         Map<UUID, Product> prod = new HashMap<>();
@@ -101,7 +111,7 @@ public class VerificationService {
             if (!Set.of("RESOLVED", "REJECTED", "ACCEPTED", "SUPERSEDED").contains(d.getStatus())) { d.setStatus("SUPERSEDED"); d.setResolutionNote("Superseded by re-verification " + session.getId()); }
         }
 
-        List<VerificationEngine.Finding> findings = VerificationEngine.run(new VerificationEngine.Input(qv, ql, po, pl, cm, ruleMap, mat, prod, null, Map.of(), matches));
+        List<VerificationEngine.Finding> findings = VerificationEngine.run(new VerificationEngine.Input(qv, ql, po, pl, cm, ruleMap, mat, prod, null, Map.of(), matches), packs.list(po.getCustomerId()));
         // Margin finding (derived, uses the calculator) — never double-counted in totals
         ProfitabilitySnapshot snap = profitability.snapshot(po, qv, cm, pl, "CURRENT");
         orgSettings(org).ifPresent(marginTarget -> {

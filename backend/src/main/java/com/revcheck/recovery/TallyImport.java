@@ -34,8 +34,33 @@ public class TallyImport {
     public record Gap(String number, @jakarta.validation.constraints.NotNull BigDecimal amount) {}
     public record Review(UUID orderId, String customerName, TallyCsv invoice, List<Gap> gaps, UUID invoiceId) {}
 
+    public record Batch(@jakarta.validation.constraints.NotEmpty @Size(max=20)
+                        List<@jakarta.validation.constraints.NotNull @Valid Upload> invoices) {}
+
+    /** One transaction and one review state for a batch. Never auto-confirm a second bill for the same order. */
+    @PostMapping("/api/v1/invoices/tally/batch")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
+    @Transactional
+    public ApiResponse<List<Review>> batch(@Valid @RequestBody Batch batch) {
+        boolean confirming = batch.invoices().get(0).confirmOrder() != null;
+        Set<String> numbers = new HashSet<>();
+        Set<UUID> seenOrders = new HashSet<>();
+        List<Review> results = new ArrayList<>();
+        if (batch.invoices().stream().mapToInt(u -> u.csv().getBytes(java.nio.charset.StandardCharsets.UTF_8).length).sum() > 500000)
+            throw ApiException.badRequest("Keep the batch under 500 KB.");
+        for (Upload upload : batch.invoices()) {
+            if ((upload.confirmOrder() != null) != confirming)
+                throw ApiException.badRequest("Preview or confirm the entire batch together.");
+            Review result = review(upload).data();
+            if (!numbers.add(result.invoice().number().toLowerCase(Locale.ROOT)) || !seenOrders.add(result.orderId()))
+                throw ApiException.badRequest("Use distinct invoice numbers and one invoice per order per batch.");
+            results.add(result);
+        }
+        return ApiResponse.ok(results);
+    }
+
     @PostMapping("/api/v1/invoices/tally")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:recovery:write')) and @usageService.allowed('RECOVERY')")
     @Transactional
     public ApiResponse<Review> review(@Valid @RequestBody Upload upload) {
         UUID org = UserPrincipal.current().organizationId();

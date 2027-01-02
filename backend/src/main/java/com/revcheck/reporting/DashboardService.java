@@ -34,12 +34,23 @@ public class DashboardService {
 
         Map<String, Object> kpis = new LinkedHashMap<>();
         kpis.put("ordersAnalysed", count("select count(*) from purchase_orders where " + where, a));
-        kpis.put("totalOrderValue", dec("select coalesce(sum(total),0) from purchase_orders where " + where, a));
+        String home = jdbc.queryForObject("select currency from organizations where id=?", String.class, org);
+        var byCurrency = jdbc.queryForList("""
+                select p.currency, sum(p.total) as amount, sum(coalesce(d.impact,0)) as exposure
+                from (select id, currency, total from purchase_orders where %s) p
+                left join (select purchase_order_id, sum(financial_impact) as impact from discrepancies
+                    where organization_id=? and status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED')
+                    group by purchase_order_id) d on d.purchase_order_id=p.id
+                group by p.currency order by p.currency
+                """.formatted(where), java.util.stream.Stream.concat(args.stream(), java.util.stream.Stream.of(org)).toArray());
+        kpis.put("byCurrency", byCurrency);
+        var local = byCurrency.stream().filter(row -> home.equals(row.get("currency"))).findFirst().orElse(Map.of());
+        kpis.put("totalOrderValue", local.getOrDefault("amount", BigDecimal.ZERO));
+        kpis.put("financialExposure", local.getOrDefault("exposure", BigDecimal.ZERO));
         kpis.put("ordersAwaitingVerification", count("select count(*) from purchase_orders where " + where + " and verification_status = 'PENDING'", a));
         kpis.put("ordersApproved", count("select count(*) from purchase_orders where " + where + " and status in ('APPROVED','IN_PRODUCTION','COMPLETED')", a));
         kpis.put("ordersWithCritical", count("select count(distinct purchase_order_id) from discrepancies where organization_id = ? and severity = 'CRITICAL' and status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED')" + " and purchase_order_id in (select id from purchase_orders where " + where + ")", prependOrg(org, a)));
 
-        kpis.put("financialExposure", dec("select coalesce(sum(financial_impact),0) from discrepancies where organization_id = ? and status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED')" + " and purchase_order_id in (select id from purchase_orders where " + where + ")", prependOrg(org, a)));
         kpis.put("pendingCommercialChanges", count("select count(*) from change_requests where organization_id = ? and status in ('DETECTED','UNDER_REVIEW','COSTING_REQUIRED','PENDING_INTERNAL_APPROVAL','CUSTOMER_APPROVAL_PENDING')", org));
         var pending = jdbc.queryForList("""
                 select currency, sum(approved_price) as amount, sum(additional_cost) as cost,
@@ -68,14 +79,14 @@ public class DashboardService {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("kpis", kpis);
-        out.put("exposureTrend", jdbc.queryForList("select to_char(date_trunc('month', coalesce(p.order_date::timestamp, d.created_at)), 'YYYY-MM') as month, coalesce(sum(d.financial_impact),0) as exposure, count(*) as findings from discrepancies d left join purchase_orders p on p.id = d.purchase_order_id where d.organization_id = ? and d.status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED') group by 1 order by 1", org));
+        out.put("exposureTrend", jdbc.queryForList("select to_char(date_trunc('month', coalesce(p.order_date::timestamp, d.created_at)), 'YYYY-MM') as month, coalesce(sum(d.financial_impact),0) as exposure, count(*) as findings from discrepancies d left join purchase_orders p on p.id = d.purchase_order_id where d.organization_id = ? and d.status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED') and p.currency = ? group by 1 order by 1", org, home));
         out.put("marginTrend", jdbc.queryForList("select to_char(date_trunc('month', coalesce(p.order_date::timestamp, s.created_at)), 'YYYY-MM') as month, coalesce(avg(s.margin_original_pct),0) as expected, coalesce(avg(s.margin_current_pct),0) as actual from profitability_snapshots s left join purchase_orders p on p.id = s.purchase_order_id where s.organization_id = ? and s.snapshot_type = 'CURRENT' group by 1 order by 1", org));
         out.put("discrepancyCategories", jdbc.queryForList("select category, count(*) as count from discrepancies where organization_id = ? group by category order by count desc", org));
         out.put("discrepancySeverity", jdbc.queryForList("select severity, count(*) as count from discrepancies where organization_id = ? group by severity", org));
-        out.put("customerExposure", jdbc.queryForList("select c.name as customer, coalesce(sum(d.financial_impact),0) as exposure, count(d.id) as findings from discrepancies d join customers c on c.id = d.customer_id where d.organization_id = ? and d.status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED') group by c.name order by exposure desc limit 8", org));
-        out.put("recoveryTrend", jdbc.queryForList("select to_char(date_trunc('month', paid_at), 'YYYY-MM') as month, coalesce(sum(amount),0) as recovered from revenue_recoveries where organization_id = ? and status = 'PAID' group by 1 order by 1", org));
+        out.put("customerExposure", jdbc.queryForList("select c.name as customer, coalesce(sum(d.financial_impact),0) as exposure, count(d.id) as findings from discrepancies d join customers c on c.id = d.customer_id where d.organization_id = ? and d.status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED') and d.purchase_order_id in (select id from purchase_orders where currency = ?) group by c.name order by exposure desc limit 8", org, home));
+        out.put("recoveryTrend", jdbc.queryForList("select to_char(date_trunc('month', paid_at), 'YYYY-MM') as month, coalesce(sum(amount),0) as recovered from revenue_recoveries where organization_id = ? and status = 'PAID' and currency = ? group by 1 order by 1", org, home));
         out.put("departmentActions", jdbc.queryForList("select coalesce(dep.code, 'Unassigned') as department, count(*) as pending from discrepancies d left join departments dep on dep.id = d.department_id where d.organization_id = ? and d.status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED') group by 1 order by pending desc", org));
-        out.put("orderTrend", jdbc.queryForList("select to_char(date_trunc('month', order_date::timestamp), 'YYYY-MM') as month, count(*) as orders, coalesce(sum(total),0) as value from purchase_orders where organization_id = ? group by 1 order by 1", org));
+        out.put("orderTrend", jdbc.queryForList("select to_char(date_trunc('month', order_date::timestamp), 'YYYY-MM') as month, count(*) as orders, coalesce(sum(total),0) as value from purchase_orders where organization_id = ? and currency = ? group by 1 order by 1", org, home));
         out.put("highRiskOrders", jdbc.queryForList("select p.id, p.number, p.risk_level, p.status, p.total, p.currency, c.name as customer, (select count(*) from discrepancies d where d.purchase_order_id = p.id and d.status not in ('RESOLVED','REJECTED','ACCEPTED','SUPERSEDED')) as open_findings from purchase_orders p join customers c on c.id = p.customer_id where p.organization_id = ? and p.risk_level in ('CRITICAL','HIGH') and p.status not in ('COMPLETED','CANCELLED','REJECTED') order by p.received_at desc limit 8", org));
         out.put("recentActivity", jdbc.queryForList("select action, entity_type, entity_label, actor_name, created_at from audit_logs where organization_id = ? order by created_at desc limit 12", org));
         out.put("upcomingDeliveries", jdbc.queryForList("select p.id, p.number, p.delivery_date, c.name as customer, p.total, p.currency from purchase_orders p join customers c on c.id = p.customer_id where p.organization_id = ? and p.delivery_date >= current_date and p.status not in ('COMPLETED','CANCELLED','REJECTED') order by p.delivery_date limit 8", org));

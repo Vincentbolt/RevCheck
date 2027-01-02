@@ -43,10 +43,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        String bucket = path.startsWith("/api/v1/public/sales-requests") ? "sales" : path.startsWith("/api/v1/auth/") ? "auth" : path.contains("/documents") && "POST".equals(request.getMethod()) ? "upload" : "default";
+        // Session bootstrap and notification polling share the ordinary API quota.
+        // Otherwise several colleagues behind one NAT can exhaust the login quota.
+        boolean sessionRead = "GET".equals(request.getMethod())
+                && (path.equals("/api/v1/auth/me") || path.equals("/api/v1/auth/unread-count"));
+        String bucket = sessionRead ? "default" : path.startsWith("/api/v1/public/sales-requests") ? "sales" : path.startsWith("/api/v1/auth/") ? "auth" : path.contains("/documents") && "POST".equals(request.getMethod()) ? "upload" : "default";
         Window rule = RULES.get(bucket);
         String key = bucket + ":" + clientIp(request);
-        if (!BUCKETS.compute(key, (k, b) -> b == null || b.expired(rule) ? new Bucket(rule) : b).tryAcquire()) {
+        if (!BUCKETS.compute(key, (k, b) -> b == null || b.expired() ? new Bucket(rule) : b).tryAcquire()) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.setHeader("Retry-After", String.valueOf(rule.windowSeconds()));
@@ -56,9 +60,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 600000)
+    void clearInactiveBuckets() {
+        BUCKETS.entrySet().removeIf(entry -> entry.getValue().expired());
+    }
+
     private static String clientIp(HttpServletRequest req) {
-        String forwarded = req.getHeader("X-Forwarded-For");
-        return forwarded != null && !forwarded.isBlank() ? forwarded.split(",")[0].trim() : req.getRemoteAddr();
+        return req.getRemoteAddr();
     }
 
     private static final class Bucket {
@@ -69,7 +77,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
         Bucket(Window w) { this.windowMs = w.windowSeconds() * 1000; this.max = w.maxRequests(); }
 
-        boolean expired(Window w) { return System.currentTimeMillis() - windowStart > w.windowSeconds() * 1000; }
+        boolean expired() { return System.currentTimeMillis() - windowStart > windowMs; }
 
         boolean tryAcquire() {
             long now = System.currentTimeMillis();

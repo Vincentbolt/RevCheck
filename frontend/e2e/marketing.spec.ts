@@ -16,7 +16,7 @@ test('marketing routes remain dark on a light preference and fit small screens',
   }
   await page.goto('/pricing');
   await page.getByRole('button',{name:'Annual',exact:true}).click();
-  await expect(page.locator('.lp-price').filter({hasText:'50,989.8'})).toHaveCount(1);
+  await expect(page.locator('.lp-price').filter({hasText:'27,540'})).toHaveCount(1);
   await page.setViewportSize({width:1440,height:980});
   await page.goto('/');
   const flow=page.getByRole('region',{name:'Interactive sample order'});

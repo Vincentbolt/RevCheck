@@ -1,6 +1,25 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+/* Serve the original typefaces with the application. See /font-licenses.txt. */
+@font-face {
+  font-family: Figtree;
+  src: url('@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Inter;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
@@ -434,3 +453,42 @@ html.light body:has(.rc-work) [aria-live="polite"] .pop {
   border-color: #c8c8c8;
 }
 body:has(.rc-work) [aria-live="polite"] .pop p { color: inherit; }
+
+/* Shared type scale for existing Tailwind utilities, including portal content. */
+body { font-size: 1rem; line-height: 1.55; }
+.text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\],
+.nav-group, .section-label, .kbd, .th, .rc-work .rc-pill {
+  font-size: .8125rem; line-height: 1.4; letter-spacing: .035em;
+}
+.text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-sm {
+  font-size: .875rem; line-height: 1.45;
+}
+.text-\[13px\], .text-\[13\.5px\], .text-\[14px\], .label, .td, .rc-work .td,
+.alert-danger, .alert-warning, .alert-info, .alert-success {
+  font-size: .9375rem; line-height: 1.5;
+}
+.rc-work nav[aria-label="Main navigation"] a { min-height: 42px; font-size: .9375rem; }
+.rc-work .rc-btn { font-size: .9375rem; min-height: 38px; }
+.rc-work .desk-queue h2, .rc-work main h2 { font-size: 1.125rem; line-height: 1.35; }
+.rc-work main h3 { font-size: 1.0625rem; line-height: 1.4; }
+html body :is(.rc-work,.rc-auth,.lp) .input:not(#code), .lp .lp-field :is(input,select,textarea) {
+  font-size: 1rem; line-height: 1.5; min-height: 44px;
+}
+.rc-work .th, .rc-work .td { padding-block: .875rem; }
+.rc-work .input::placeholder { color: var(--chart-axis); }
+.lp :is(.lp-help,.lp-code,.lp-num,.lp-doc small,.lp-mock-head,.lp-field label,.rc-kicker,.lp-table th) {
+  font-size: .875rem; line-height: 1.5;
+}
+.lp .lp-links, .lp .lp-nav { font-size: .9375rem; }
+@media (max-width: 1160px) {
+  .lp .lp-nav :is(.lp-links,.lp-right) { display:none; }
+  .lp .lp-nav .lp-burger { display:block; margin-left:auto; }
+  .lp .lp-head .lp-mobile { display:grid; gap:8px; padding-bottom:16px; }
+}
+@media (max-width: 768px) {
+  .rc-work .rc-btn, .lp .lp-mobile a { min-height: 44px; }
+  .rc-work main :is(h1,h2,h3), .rc-work .label { overflow-wrap:anywhere; }
+}
+@media (min-width: 640px) {
+  .desk-metrics .section-label { min-height: 2.8em; }
+}

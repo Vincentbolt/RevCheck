@@ -1,3 +1,4 @@
+import { profileFor } from '../../lib/industries';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, CalendarClock, Download, Trash2 } from 'lucide-react';
@@ -19,7 +20,8 @@ export default function Reports() {
   const { user } = useAuth();
   const currency = user?.organization?.currency ?? 'INR';
   const canExport = user?.permissions?.includes('*') || user?.permissions?.includes('reports:export');
-  const [code, setCode] = useState('executive-summary');
+  const focus = profileFor(user?.organization?.industry);
+  const [code, setCode] = useState(new URLSearchParams(location.search).get('view') === focus.report ? focus.report : 'executive-summary');
   const [from, setFrom] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 90); return d.toISOString().slice(0, 10); });
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [customer, setCustomerId] = useState('');

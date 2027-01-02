@@ -1,3 +1,4 @@
+import { ReviewHint } from '../../components/ChangeReview';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { GitPullRequestArrow, Plus } from 'lucide-react';
@@ -13,9 +14,9 @@ export interface ChangeRequest { id: string; number: string; purchaseOrderId: st
 interface Order { id: string; number: string; customerId: string; status: string; currency: string }
 interface Customer { id: string; name: string }
 
-const FLOW = ['DETECTED', 'COSTING_REQUIRED', 'PENDING_INTERNAL_APPROVAL', 'CUSTOMER_APPROVAL_PENDING', 'APPROVED', 'IMPLEMENTED', 'INVOICED', 'PAID', 'CLOSED'];
+const FLOW = ['DETECTED', 'UNDER_REVIEW', 'COSTING_REQUIRED', 'PENDING_INTERNAL_APPROVAL', 'CUSTOMER_APPROVAL_PENDING', 'APPROVED', 'IMPLEMENTED', 'INVOICED', 'PARTIALLY_PAID', 'PAID', 'CLOSED'];
 const TRANSITIONS: Record<string, string[]> = {
-  DETECTED: ['UNDER_REVIEW', 'COSTING_REQUIRED', 'REJECTED', 'COMMERCIALLY_WAIVED'], UNDER_REVIEW: ['COSTING_REQUIRED', 'PENDING_INTERNAL_APPROVAL', 'REJECTED', 'COMMERCIALLY_WAIVED'], COSTING_REQUIRED: ['PENDING_INTERNAL_APPROVAL', 'REJECTED', 'COMMERCIALLY_WAIVED'], PENDING_INTERNAL_APPROVAL: ['CUSTOMER_APPROVAL_PENDING', 'REJECTED'], CUSTOMER_APPROVAL_PENDING: ['APPROVED', 'REJECTED', 'COMMERCIALLY_WAIVED'], APPROVED: ['IMPLEMENTED', 'INVOICED'], IMPLEMENTED: ['INVOICED'], INVOICED: ['PARTIALLY_PAID', 'PAID'], PARTIALLY_PAID: ['PAID'], PAID: ['CLOSED'], REJECTED: ['CLOSED'], COMMERCIALLY_WAIVED: ['CLOSED'], CLOSED: [],
+  DETECTED: ['UNDER_REVIEW', 'COSTING_REQUIRED', 'REJECTED', 'COMMERCIALLY_WAIVED'], UNDER_REVIEW: ['COSTING_REQUIRED', 'PENDING_INTERNAL_APPROVAL', 'REJECTED', 'COMMERCIALLY_WAIVED'], COSTING_REQUIRED: ['PENDING_INTERNAL_APPROVAL', 'REJECTED', 'COMMERCIALLY_WAIVED'], APPROVED: ['IMPLEMENTED'], PAID: ['CLOSED'], REJECTED: ['CLOSED'], COMMERCIALLY_WAIVED: ['CLOSED'], CLOSED: [],
 };
 export { FLOW, TRANSITIONS };
 
@@ -74,7 +75,12 @@ export function CreateChangeRequest({ open, onClose, orders, customers, preselec
         <Field label="Purchase order" required><Select value={form.purchaseOrderId} onChange={(e) => setForm({ ...form, purchaseOrderId: e.target.value })}><option value="">Select order…</option>{orders.map((o) => <option key={o.id} value={o.id}>{o.number}</option>)}</Select></Field>
         <Field label="Source"><Select value={form.source} onChange={(e) => setForm({ ...form, source: e.target.value })}>{['CUSTOMER_EMAIL', 'REVISED_PO', 'PHONE_CALL', 'MEETING', 'ENGINEERING_CHANGE', 'OTHER'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</Select></Field>
         <div className="md:col-span-2"><Field label="Title" required><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Additional zinc-nickel coating on all brackets" /></Field></div>
-        <div className="md:col-span-2"><Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field></div>
+        <div className="md:col-span-2"><Field label="Description"><Textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></Field>
+          {form.description.trim() && <details className="mt-2">
+            <summary className="cursor-pointer">AI reviewer suggestion · local, advisory only</summary>
+            <ReviewHint text={form.title + ' ' + form.description}/>
+          </details>}
+        </div>
         <Field label="Affected items"><Input value={form.affectedItems} onChange={(e) => setForm({ ...form, affectedItems: e.target.value })} placeholder="All units on the order" /></Field>
         <Field label="Requires revised quotation"><Select value={form.requiresRevisedQuotation ? 'yes' : 'no'} onChange={(e) => setForm({ ...form, requiresRevisedQuotation: e.target.value === 'yes' })}><option value="yes">Yes</option><option value="no">No</option></Select></Field>
       </div>

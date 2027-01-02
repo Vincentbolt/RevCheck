@@ -5,11 +5,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -21,10 +18,9 @@ import java.util.UUID;
 @Slf4j
 public class SalesRequests {
     private final JdbcTemplate db;
-    private final ObjectProvider<JavaMailSender> sender;
+    private final com.revcheck.organization.EmailService emailService;
     @Value("${SALES_INBOX:}") private String inbox;
     @Value("${revcheck.email.mode:log}") private String mode;
-    @Value("${revcheck.email.from}") private String from;
 
     public record Request(@NotBlank @Size(min=2,max=150) String name,
                           @NotBlank @Email @Size(max=254) @Pattern(regexp="[^\\r\\n]+") String email,
@@ -48,23 +44,19 @@ public class SalesRequests {
     @Scheduled(fixedDelay=15000)
     @Transactional
     public void notifySales() {
-        if (inbox.isBlank() || !"smtp".equalsIgnoreCase(mode)) return;
+        if (inbox.isBlank() || "log".equalsIgnoreCase(mode)) return;
         var pending = db.queryForList("""
                 select * from sales_requests where emailed_at is null and next_attempt_at <= now()
                 order by next_attempt_at limit 1 for update skip locked
                 """);
         if (pending.isEmpty()) return;
         var r = pending.get(0);
-        var mail = new SimpleMailMessage();
-        mail.setFrom(from);
-        mail.setTo(inbox);
-        mail.setReplyTo(r.get("email").toString());
-        mail.setSubject("RevCheck enquiry " + r.get("id"));
-        mail.setText("Unverified website submission\nName: %s\nEmail: %s\nCompany: %s\nCountry: %s\nIndustry: %s\nMonthly orders: %s\nMessage: %s"
+        String body = "Unverified website submission\nName: %s\nEmail: %s\nCompany: %s\nCountry: %s\nIndustry: %s\nMonthly orders: %s\nMessage: %s"
                 .formatted(r.get("name"), r.get("email"), r.get("company"), r.get("country"),
-                           r.get("industry"), r.get("volume"), r.get("message")));
+                           r.get("industry"), r.get("volume"), r.get("message"));
         try {
-            sender.getObject().send(mail);
+            emailService.deliver(inbox, "RevCheck enquiry " + r.get("id"), body,
+                    r.get("email").toString(), "sales-" + r.get("id"));
         } catch (RuntimeException ex) {
             log.warn("Sales notification {} queued for retry ({})", r.get("id"), ex.getClass().getSimpleName());
             db.update("update sales_requests set attempts=attempts+1,next_attempt_at=now()+interval '5 minutes' where id=?", r.get("id"));

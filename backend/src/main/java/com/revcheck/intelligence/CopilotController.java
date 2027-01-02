@@ -35,7 +35,7 @@ public class CopilotController {
             Map.of("question", "Which discrepancies are still open and need a decision?", "intent", "open_discrepancies"));
 
     @PostMapping("/ask")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:copilot:use')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:copilot:use')) and @usageService.allowed('COPILOT')")
     public ApiResponse<CopilotService.Answer> ask(@Valid @RequestBody AskRequest request) {
         return ApiResponse.ok(copilot.ask(request.question()));
     }

@@ -1,13 +1,12 @@
 /// <reference types="vite/client" />
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { Signals, Station } from './OrderFloor';
 import { useInView } from '../hooks/useScrollFx';
 import '../styles/home-showcase.css';
 
 // Set VITE_DEMO_VIDEO_URL to a direct browser-playable video source at build time.
-const videoUrl = (import.meta.env.VITE_DEMO_VIDEO_URL as string | undefined)?.trim();
+const videoUrl = (import.meta.env.VITE_DEMO_VIDEO_URL as string | undefined)?.trim() || '/assets/revcheck-tour.mp4';
 
 function DemoPoster() {
   return <>
@@ -29,27 +28,36 @@ function DemoPoster() {
       <path d="M-12 -134H-216 M-12 134H-216 M-200 -134v268 M-206 -128l12 -12 M-206 140l12 -12 M94 -94l54 -54h104 M54 54l52 52h92" />
     </svg>
     <span className="rc-play"><Play size={28} fill="currentColor" aria-hidden="true" /></span>
-    <span className="rc-poster-caption">{videoUrl ? 'Play product demo' : 'Open interactive walkthrough'} <ArrowRight size={16} /></span>
+    <span className="rc-poster-caption">Play product demo <ArrowRight size={16} /></span>
   </>;
+}
+
+export function DemoPlayer() {
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="rc-screen">
+      {failed ? (
+        <div role="status">Video unavailable. <button type="button" onClick={() => setFailed(false)}>Retry playback</button></div>
+      ) : playing ? (
+        <video aria-label="RevCheck product demo" src={videoUrl} controls playsInline autoPlay onError={() => setFailed(true)} />
+      ) : (
+        <button type="button" className="rc-poster" onClick={() => setPlaying(true)}><DemoPoster /></button>
+      )}
+    </div>
+  );
 }
 
 export function ProductVideo() {
   const { ref, inView } = useInView<HTMLElement>();
-  const [playing, setPlaying] = useState(false);
-  const [failed, setFailed] = useState(false);
   return (
     <section ref={ref} data-entered={inView} className="lp-wrap rc-showcase rc-video" aria-labelledby="demo-title">
       <div>
         <h2 id="demo-title">See RevCheck in Action</h2>
         <p className="lp-mut">Discover how RevCheck simplifies commercial verification, identifies discrepancies, prevents revenue leakage, and gives manufacturers greater control over their order-to-payment workflow.</p>
-        <a className="lp-btn" href="https://revcheck-demo.onrender.com/">Explore Live RevCheck <ArrowRight size={16} /></a>
+        <a className="lp-btn" href="/demo">Explore the walkthrough <ArrowRight size={16} /></a>
       </div>
-      <div className="rc-screen">
-        {failed ? <div role="status">Video unavailable. <Link to="/demo">Open the interactive walkthrough</Link></div>
-          : !videoUrl ? <Link className="rc-poster" to="/demo"><DemoPoster /></Link>
-          : playing ? <video aria-label="RevCheck product demo" src={videoUrl} controls playsInline autoPlay onError={() => setFailed(true)} />
-          : <button type="button" className="rc-poster" onClick={() => setPlaying(true)}><DemoPoster /></button>}
-      </div>
+      <DemoPlayer />
     </section>
   );
 }

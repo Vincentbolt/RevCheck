@@ -58,18 +58,18 @@ public class ChangeRequestController {
     public ApiResponse<ChangeRequestService.Detail> get(@PathVariable UUID id) { return ApiResponse.ok(service.detail(id)); }
 
     @PostMapping
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:changes:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:changes:write')) and @usageService.allowed('CHANGE_MANAGEMENT')")
     public ApiResponse<ChangeRequest> create(@Valid @RequestBody ChangeRequestService.CreateRequest r) { return ApiResponse.ok(service.create(r)); }
 
     @PostMapping("/{id}/cost")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:changes:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:changes:write')) and @usageService.allowed('CHANGE_MANAGEMENT')")
     public ApiResponse<ChangeRequest> cost(@PathVariable UUID id, @Valid @RequestBody ChangeRequestService.Costing c) { return ApiResponse.ok(service.cost(id, c)); }
 
     @PostMapping("/{id}/transition")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:changes:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:changes:write')) and @usageService.allowed('CHANGE_MANAGEMENT')")
     public ApiResponse<ChangeRequest> transition(@PathVariable UUID id, @RequestBody Map<String, String> body) { return ApiResponse.ok(service.transition(id, body.get("to"), body.get("note"))); }
 
     @PostMapping("/{id}/customer-decision")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:changes:approve')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:changes:approve')) and @usageService.allowed('CHANGE_MANAGEMENT')")
     public ApiResponse<ChangeRequest> decide(@PathVariable UUID id, @Valid @RequestBody ChangeRequestService.Decision d) { return ApiResponse.ok(service.customerDecision(id, d)); }
 }

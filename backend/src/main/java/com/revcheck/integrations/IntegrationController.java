@@ -35,15 +35,15 @@ public class IntegrationController {
     public ApiResponse<List<Map<String, Object>>> webhooks() { return ApiResponse.list(service.webhooks()); }
 
     @PostMapping("/webhooks")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:integrations:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:integrations:write')) and @usageService.allowed('WEBHOOKS')")
     public ApiResponse<Map<String, Object>> createWebhook(@Valid @RequestBody IntegrationService.WebhookRequest r) { return ApiResponse.ok(service.createWebhook(r.url(), r.events())); }
 
     @PostMapping("/webhooks/{id}/toggle")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:integrations:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:integrations:write')) and @usageService.allowed('WEBHOOKS')")
     public ApiResponse<Void> toggle(@PathVariable UUID id, @RequestBody Map<String, Boolean> b) { service.toggleWebhook(id, Boolean.TRUE.equals(b.get("active"))); return ApiResponse.ok(null); }
 
     @PostMapping("/webhooks/{id}/test")
-    @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:integrations:write')")
+    @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:integrations:write')) and @usageService.allowed('WEBHOOKS')")
     public ApiResponse<Map<String, Object>> test(@PathVariable UUID id) { return ApiResponse.ok(Map.of("queued", service.testWebhook(id))); }
 
     @DeleteMapping("/webhooks/{id}")

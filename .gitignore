@@ -36,3 +36,13 @@ Thumbs.db
 # ─── Build outputs ─────────────────────────────────────────────────────────
 *.zip
 !sample-documents/*.zip
+
+# Local data, diagnostics and backups
+core
+core.[0-9]*
+*.hprof
+*.dump
+*.backup
+*.sql.gz
+.revcheck-pids
+/data/

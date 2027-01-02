@@ -1,8 +1,10 @@
 # RevCheck — Commercialization Strategy
+> The [sector release](sector-release.md) supersedes the earlier revenue, margin and acquisition projections below. Use the new cost ceilings for current pricing.
+
 
 **Date:** 2026-12-30. **Status:** planning model. Every number in this document is an **estimate** built on the assumptions stated next to it. Assumptions marked **Verified** were read from the cited source on 2026-12-30; everything else is a RevCheck planning assumption to be replaced with measured data.
 
-**Notation:** currency is Indian rupees (₹) or US dollars (US$). Where a conversion is needed the model assumes **₹88 = US$1 (assumption, not verified)**. The India and US list prices do not follow any single exchange rate: ₹4,999 against $99 implies about ₹50 per US dollar, so the India prices are regional pricing, not converted prices.
+**Notation:** currency is Indian rupees (₹) or US dollars (US$). Where a conversion is needed the model assumes **₹88 = US$1 (assumption, not verified)**. The India and US list prices do not follow any single exchange rate: ₹1,350 against $20 implies about ₹50 per US dollar, so the India prices are regional pricing, not converted prices.
 
 ---
 
@@ -13,9 +15,9 @@
 | Plan | Orders per month | India (₹/month) | US ($/month) | ₹ per order | $ per order |
 |---|---|---|---|---|---|
 | Free evaluation | 20 orders in total | 0 | 0 | — | — |
-| Starter | 100 | 4,999 | 99 | 50.0 | 0.99 |
-| Professional | 500 | 12,999 | 249 | 26.0 | 0.50 |
-| Business | 2,000 | 29,999 | 599 | 15.0 | 0.30 |
+| Starter | 100 | 1,350 | 20 | 13.5 | 0.20 |
+| Professional | 500 | 2,700 | 40 | 5.4 | 0.08 |
+| Business | 2,000 | 6,750 | 100 | 3.375 | 0.05 |
 | Enterprise | Custom | Custom | Custom | — | — |
 
 ### 1.2 Reference points (Verified 2026-12-30)
@@ -34,12 +36,12 @@
 
 | Step | Method | Decision it informs |
 |---|---|---|
-| 1. Willingness-to-pay survey | Van Westendorp questionnaire with at least 30 buyers who match the ICP (India 20, export markets 10) | Whether $99 / $249 / $599 sits inside the acceptable range |
+| 1. Willingness-to-pay survey | Van Westendorp questionnaire with at least 30 buyers who match the ICP (India 20, export markets 10) | Whether $20 / $40 / $100 sits inside the acceptable range |
 | 2. Anchor test | Present pricing next to the hours-saved value from the prospect's own order volume | Whether the buyer frames RevCheck as a cost saving or as software |
 | 3. Live price test | Split inbound leads between the current Starter price and a 20% lower price for eight weeks | Price elasticity at the entry tier |
 | 4. Packaging test | Offer half of the prospects a per-user alternative (for example ₹2,000 per user per month) | Whether per-order or per-user pricing converts better |
 | 5. Pilot-to-paid tracking | Record conversion and chosen tier for every 30-day pilot | Whether the free evaluation and pilot are doing their job |
-| 6. Annual-plan test | Offer two months free on annual prepayment to half of the closers | Cash-flow and churn effect of annual billing |
+| 6. Annual-plan test | Offer 15% off on annual prepayment to half of the closers | Cash-flow and churn effect of annual billing |
 | 7. Regional review | Compare realised revenue per order in India and abroad | Whether the ₹50-per-dollar relationship should hold |
 
 **Decision rule (estimate):** keep the list prices if pilot-to-paid conversion is at least 40% and fewer than a third of lost pilots cite price. Re-price only after 30 paid tenants.
@@ -270,7 +272,7 @@ Target: median 30 days from first demo to first paid month in the micro and smal
 | Visible weekly value | Automated "money protected this week" digest with the amount and the orders involved | Open rate above 60% (estimate of a healthy level) |
 | ROI dashboard | Tenant-visible record of discrepancies caught, margin protected and hours saved | Reviewed in every renewal conversation |
 | Expansion in the natural unit | Orders grow with the customer; prompts at 80% of plan volume | Net revenue retention of 105% or more |
-| Annual plans | Two months free on annual prepayment | 40% of new customers on annual plans |
+| Annual plans | 15% off on annual prepayment | 40% of new customers on annual plans |
 | Operational habit | RevCheck in the approval route for every order and change | Weekly active use in 80% of paying tenants |
 | Trust | Data export, clear AI-provider policy, role-based access, audit trail | No security-related churn |
 | Service | WhatsApp and email support in the customer's time zone; named contact for Business | First response within four working hours |

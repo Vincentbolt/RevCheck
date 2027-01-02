@@ -26,6 +26,7 @@ public class EmailService {
 
     private final ObjectProvider<JavaMailSender> mailSender;
     private final UserRepository users;
+    private final ResendMailer resend;
     private final List<SentMail> outbox = Collections.synchronizedList(new ArrayList<>());
 
     @Value("${revcheck.email.mode:log}")
@@ -37,7 +38,8 @@ public class EmailService {
     @Value("${revcheck.app.base-url:http://localhost:5173}")
     private String baseUrl;
 
-    public EmailService(ObjectProvider<JavaMailSender> mailSender, UserRepository users) {
+    public EmailService(ObjectProvider<JavaMailSender> mailSender, UserRepository users, ResendMailer resend) {
+        this.resend = resend;
         this.mailSender = mailSender;
         this.users = users;
     }
@@ -48,15 +50,26 @@ public class EmailService {
     public String baseUrl() { return baseUrl; }
 
     public void send(String to, String subject, String text) {
-        if ("smtp".equalsIgnoreCase(mode) && mailSender.getIfAvailable() != null) {
+        deliver(to, subject, text, null, null);
+    }
+
+    public void deliver(String to, String subject, String text, String replyTo, String id) {
+        if ("disabled".equalsIgnoreCase(mode)) throw new IllegalStateException("Email disabled in private demo");
+        if ("resend".equalsIgnoreCase(mode)) {
+            resend.send(from, to, subject, text, replyTo, id);
+            return;
+        }
+        if ("smtp".equalsIgnoreCase(mode)) {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setFrom(from);
             msg.setTo(to);
+            msg.setReplyTo(replyTo);
             msg.setSubject(subject);
             msg.setText(text);
             mailSender.getObject().send(msg);
             return;
         }
+        if (!"log".equalsIgnoreCase(mode)) throw new IllegalStateException("Unknown mail mode");
         outbox.add(new SentMail(to, subject, text, null));
         log.info("Email queued in the development outbox. SMTP delivery is disabled.");
     }

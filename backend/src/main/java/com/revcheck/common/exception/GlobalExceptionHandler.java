@@ -52,7 +52,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> integrity(DataIntegrityViolationException ex, HttpServletRequest req) {
-        log.warn("Integrity violation on {} {}: {}", req.getMethod(), req.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        log.warn("Integrity violation on {} {}: {}", req.getMethod(), req.getRequestURI(), ex.getMostSpecificCause().getClass().getSimpleName());
         String msg = ex.getMostSpecificCause().getMessage();
         String userMsg = msg != null && msg.contains("duplicate key") ? "A record with the same unique value already exists." : "The request conflicts with existing data.";
         return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error("DATA_INTEGRITY", userMsg, null));
@@ -65,7 +65,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> generic(Exception ex, HttpServletRequest req) {
-        log.error("Unhandled error on {} {}", req.getMethod(), req.getRequestURI(), ex);
+        log.error("Unhandled error on {} {} ({})", req.getMethod(), req.getRequestURI(), ex.getClass().getSimpleName());
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ApiResponse.error("INTERNAL_ERROR", "Something went wrong. The incident has been logged.", null));
     }
 }

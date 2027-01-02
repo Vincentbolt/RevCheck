@@ -1,3 +1,10 @@
+import BatchOrders from './BatchOrders';
+import ScheduleCheck from '../../components/ScheduleCheck';
+import { orderPreview, lineAmount } from '../../lib/orderPreview';
+import PackSettings from './PackSettings';
+import LineImport from '../../components/LineImport';
+import OrderReview from '../../components/OrderReview';
+import { profileFor } from '../../lib/industries';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -21,6 +28,7 @@ export default function OrderForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const sector = profileFor(user?.organization?.industry);
   const currencyDefault = user?.organization?.currency ?? 'INR';
   const editing = Boolean(id);
   const today = new Date().toISOString().slice(0, 10);
@@ -51,9 +59,7 @@ export default function OrderForm() {
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, productId: pid, description: l.description || p?.name || '', partNumber: l.partNumber || p?.code || '', unit: l.unit || p?.unit || 'PCS' } : l)));
   };
 
-  const subtotal = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * (1 - (Number(l.discountPct) || 0) / 100), 0);
-  const tax = subtotal * ((Number(form.taxPct) || 0) / 100);
-  const total = (subtotal - subtotal * ((Number(form.discountPct) || 0) / 100)) + tax;
+  const {subtotal,tax,total} = orderPreview(lines,form.discountPct,form.taxPct);
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -63,6 +69,8 @@ export default function OrderForm() {
     const bad = lines.findIndex((l) => !l.description.trim());
     if (bad >= 0) e[`line.${bad}.description`] = 'Description is required';
     if (lines.some((l) => Number(l.quantity) <= 0)) e.lines = 'Each line needs a quantity greater than zero';
+    if (lines.some(l=>!l.unit.trim() || !l.unitPrice.trim() || Number(l.unitPrice)<0 || Number(l.discountPct)<0 || Number(l.discountPct)>100))
+      e.lines = 'Enter a unit, a non-negative price and a discount between 0 and 100%.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -74,7 +82,7 @@ export default function OrderForm() {
     discountPct: form.discountPct || '0',
     taxPct: form.taxPct || '0',
     quotationId: form.quotationId?.split("/")[0] || undefined,
-    lines: lines.map((l) => ({ ...l, quantity: l.quantity || '0', unitPrice: l.unitPrice || '0', discountPct: l.discountPct || '0', productId: l.productId || undefined })),
+    lines: lines.map((l) => ({ ...l, unitCost: l.unitCost || undefined, quantity: l.quantity || '0', unitPrice: l.unitPrice || '0', discountPct: l.discountPct || '0', productId: l.productId || undefined })),
   });
 
   const save = useAction(async (input: OrderInput) => (editing ? api.put(`/orders/${id}`, input) : api.post('/orders' + (input.quotationId ? '?version=' + form.quotationId?.split('/')[1] : ''), input)), {
@@ -101,39 +109,41 @@ export default function OrderForm() {
         breadcrumb={<Link to="/orders" className="inline-flex items-center gap-1 text-slate-400 hover:text-white"><ArrowLeft className="h-3.5 w-3.5" /> Purchase orders</Link>}
         actions={<Button variant="secondary" onClick={() => navigate(-1)}>Cancel</Button>}
       />
+      <OrderReview industry={user?.organization?.industry} />
+      <ScheduleCheck key={user?.organizationId} industry={user?.organization?.industry}/>
       <form onSubmit={(e) => { e.preventDefault(); void onSubmit(); }} className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <div className="card p-6">
             <h3 className="mb-4 text-[16.5px] font-semibold tracking-[-0.01em] text-slate-100">Order header</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <Field label="Customer" required error={errors.customerId}>
-                <Select value={form.customerId} onChange={(e) => { const c = customers.data?.data?.find((x) => x.id === e.target.value); set('customerId', e.target.value); set('quotationId', ''); if (c?.paymentTermsDays) set('paymentTermsDays', String(c.paymentTermsDays)); if (c?.currency) set('currency', c.currency); }}>
+                <Select value={form.customerId ?? ''} onChange={(e) => { const c = customers.data?.data?.find((x) => x.id === e.target.value); set('customerId', e.target.value); set('quotationId', ''); if (c?.paymentTermsDays) set('paymentTermsDays', String(c.paymentTermsDays)); if (c?.currency) set('currency', c.currency); }}>
                   <option value="">Select customer…</option>
                   {(customers.data?.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.code})</option>)}
                 </Select>
               </Field>
-              <Field label="Customer PO number" required error={errors.number}><Input value={form.number} onChange={(e) => set('number', e.target.value)} placeholder="PO-2026-1042" /></Field>
-              <Field label="Revision label" hint="Leave blank for the original order"><Input value={form.revisionLabel} onChange={(e) => set('revisionLabel', e.target.value)} placeholder="R1" /></Field>
-              <Field label="Order date" required error={errors.orderDate}><Input type="date" value={form.orderDate} onChange={(e) => set('orderDate', e.target.value)} /></Field>
-              <Field label="Currency"><Select value={form.currency} onChange={(e) => set('currency', e.target.value)}>{['INR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => <option key={c}>{c}</option>)}</Select></Field>
-              <Field label="Payment terms (days)"><Input type="number" min="0" value={form.paymentTermsDays} onChange={(e) => set('paymentTermsDays', e.target.value)} /></Field>
-              <Field label="Delivery days"><Input type="number" min="0" value={form.deliveryDays} onChange={(e) => set('deliveryDays', e.target.value)} /></Field>
+              <Field label="Customer PO number" required error={errors.number}><Input value={form.number ?? ''} onChange={(e) => set('number', e.target.value)} placeholder="PO-2026-1042" /></Field>
+              <Field label="Revision label" hint="Leave blank for the original order"><Input value={form.revisionLabel ?? ''} onChange={(e) => set('revisionLabel', e.target.value)} placeholder="R1" /></Field>
+              <Field label="Order date" required error={errors.orderDate}><Input type="date" value={form.orderDate ?? ''} onChange={(e) => set('orderDate', e.target.value)} /></Field>
+              <Field label="Currency"><Select value={form.currency ?? ''} onChange={(e) => set('currency', e.target.value)}>{['INR', 'USD', 'EUR', 'GBP', 'AED'].map((c) => <option key={c}>{c}</option>)}</Select></Field>
+              <Field label="Payment terms (days)"><Input type="number" min="0" value={form.paymentTermsDays ?? ''} onChange={(e) => set('paymentTermsDays', e.target.value)} /></Field>
+              <Field label="Delivery days"><Input type="number" min="0" value={form.deliveryDays ?? ''} onChange={(e) => set('deliveryDays', e.target.value)} /></Field>
               <Field label="Delivery date"><Input type="date" value={form.deliveryDate ?? ''} onChange={(e) => set('deliveryDate', e.target.value)} /></Field>
-              <Field label="Incoterms"><Input value={form.incoterms} onChange={(e) => set('incoterms', e.target.value)} placeholder="DAP Coimbatore" /></Field>
-              <Field label="Delivery location"><Input value={form.deliveryLocation} onChange={(e) => set('deliveryLocation', e.target.value)} /></Field>
-              <Field label="Freight responsibility"><Select value={form.freightResponsibility} onChange={(e) => set('freightResponsibility', e.target.value)}><option value="SELLER">Seller</option><option value="BUYER">Buyer</option></Select></Field>
-              <Field label="Discount %"><Input type="number" step="0.01" min="0" value={form.discountPct} onChange={(e) => set('discountPct', e.target.value)} /></Field>
-              <Field label="Tax %"><Input type="number" step="0.01" min="0" value={form.taxPct} onChange={(e) => set('taxPct', e.target.value)} /></Field>
+              <Field label="Incoterms"><Input value={form.incoterms ?? ''} onChange={(e) => set('incoterms', e.target.value)} placeholder="DAP Coimbatore" /></Field>
+              <Field label="Delivery location"><Input value={form.deliveryLocation ?? ''} onChange={(e) => set('deliveryLocation', e.target.value)} /></Field>
+              <Field label="Freight responsibility"><Select value={form.freightResponsibility ?? ''} onChange={(e) => set('freightResponsibility', e.target.value)}><option value="SELLER">Seller</option><option value="BUYER">Buyer</option></Select></Field>
+              <Field label="Discount %"><Input type="number" step="0.01" min="0" value={form.discountPct ?? ''} onChange={(e) => set('discountPct', e.target.value)} /></Field>
+              <Field label="Tax %"><Input type="number" step="0.01" min="0" value={form.taxPct ?? ''} onChange={(e) => set('taxPct', e.target.value)} /></Field>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-              <Field label="Packaging instructions"><Input value={form.packagingInstructions} onChange={(e) => set('packagingInstructions', e.target.value)} /></Field>
+              <Field label="Packaging instructions"><Input value={form.packagingInstructions ?? ''} onChange={(e) => set('packagingInstructions', e.target.value)} /></Field>
               <Field label="Link accepted quotation" hint="Select the version agreed with the customer">
-                <Select value={form.quotationId} onChange={(e) => set('quotationId', e.target.value)} disabled={editing}>
+                <Select value={form.quotationId ?? ''} onChange={(e) => set('quotationId', e.target.value)} disabled={editing}>
                   <option value="">No quotation linked</option>
                   {(quotations.data?.data ?? []).filter((q) => !form.customerId || q.customerId === form.customerId).map((q) => <option key={q.id + '/' + q.version} value={q.id + '/' + q.version}>{q.number} · v{q.version} · {q.currency}</option>)}
                 </Select>
               </Field>
-              <Field label="Notes"><Textarea className="min-h-[38px]" value={form.notes} onChange={(e) => set('notes', e.target.value)} /></Field>
+              <Field label="Notes"><Textarea className="min-h-[38px]" value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} /></Field>
             </div>
             <label className="mt-3 flex items-center gap-2 text-[12.5px] text-slate-300"><input type="checkbox" checked={form.requiresPartialShipment} onChange={(e) => set('requiresPartialShipment', e.target.checked)} /> Partial shipments allowed</label>
           </div>
@@ -143,33 +153,48 @@ export default function OrderForm() {
               <h3 className="text-[16.5px] font-semibold tracking-[-0.01em] text-slate-100">Order lines</h3>
               <Button variant="secondary" size="sm" onClick={() => setLines((ls) => [...ls, emptyLine()])}><Plus className="h-3.5 w-3.5" /> Add line</Button>
             </div>
-            {errors.lines && <p className="px-6 pt-3 text-[12px] font-medium text-rose-400">{errors.lines}</p>}
+            {!editing && form.customerId && <BatchOrders key={form.customerId+form.currency} customerId={form.customerId}
+              name={customers.data?.data?.find(c=>c.id===form.customerId)?.name || ''} currency={form.currency}/>}
+            <LineImport scope={user?.organizationId + ':order:'+user?.id} currency={form.currency} onApply={rows=>setLines(previous=>{
+                const initial=emptyLine();
+                const pristine=previous.length===1 && Object.entries(previous[0]).every(([k,v])=>k==='key' || v===initial[k as keyof typeof initial]);
+                return [...(pristine ? [] : previous), ...rows.map(row=>({ ...emptyLine(), ...row }))];
+              })}/>
+              {errors.lines && <p className="px-6 pt-3 text-[12px] font-medium text-rose-400">{errors.lines}</p>}
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-white/[0.05] text-[12.5px]">
                 <thead className="bg-white/[0.02] text-left">
                   <tr>
-                    {['Product', 'Description', 'Part no.', 'Material grade', 'Drawing rev.', 'Qty', 'Unit', 'Unit price', 'Disc. %', 'Line total', ''].map((h) => <th key={h} className="th whitespace-nowrap">{h}</th>)}
+                    {['Product', 'Description', sector.part, sector.grade, sector.revision, 'Qty', 'Unit', 'Unit price', 'Disc. %', 'Line total', ''].map((h) => <th key={h} className="th whitespace-nowrap">{h}</th>)}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.04]">
                   {lines.map((l, i) => (
                     <tr key={i} className="align-top">
                       <td className="td w-44"><Select aria-label="Product" value={l.productId ?? ''} onChange={(e) => pickProduct(i, e.target.value)}><option value="">—</option>{(products.data?.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name}</option>)}</Select></td>
-                      <td className="td w-56"><Input aria-label="Description" value={l.description} onChange={(e) => setLine(i, 'description', e.target.value)} />{errors[`line.${i}.description`] && <p className="mt-1 text-[11px] text-rose-400">{errors[`line.${i}.description`]}</p>}</td>
-                      <td className="td w-28"><Input aria-label="Part number" value={l.partNumber} onChange={(e) => setLine(i, 'partNumber', e.target.value)} /></td>
-                      <td className="td w-28"><Input aria-label="Material grade" value={l.materialGrade} onChange={(e) => setLine(i, 'materialGrade', e.target.value)} /></td>
-                      <td className="td w-24"><Input aria-label="Drawing revision" value={l.drawingRevision} onChange={(e) => setLine(i, 'drawingRevision', e.target.value)} /></td>
-                      <td className="td w-20"><Input aria-label="Quantity" type="number" min="0" step="0.01" value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></td>
-                      <td className="td w-20"><Input aria-label="Unit" value={l.unit} onChange={(e) => setLine(i, 'unit', e.target.value)} /></td>
-                      <td className="td w-28"><Input aria-label="Unit price" type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => setLine(i, 'unitPrice', e.target.value)} /></td>
-                      <td className="td w-20"><Input aria-label="Discount percent" type="number" min="0" step="0.01" value={l.discountPct} onChange={(e) => setLine(i, 'discountPct', e.target.value)} /></td>
-                      <td className="td w-32 text-right tabular font-semibold text-slate-100">{fmtMoney((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * (1 - (Number(l.discountPct) || 0) / 100), form.currency)}</td>
+                      <td className="td w-56"><Input aria-label="Description" value={l.description ?? ''} onChange={(e) => setLine(i, 'description', e.target.value)} />{errors[`line.${i}.description`] && <p className="mt-1 text-[11px] text-rose-400">{errors[`line.${i}.description`]}</p>}</td>
+                      <td className="td w-28"><Input aria-label={sector.part} value={l.partNumber ?? ''} onChange={(e) => setLine(i, 'partNumber', e.target.value)} /></td>
+                      <td className="td w-28"><Input aria-label={sector.grade} value={l.materialGrade ?? ''} onChange={(e) => setLine(i, 'materialGrade', e.target.value)} /></td>
+                      <td className="td w-24"><Input aria-label={sector.revision} value={l.drawingRevision ?? ''} onChange={(e) => setLine(i, 'drawingRevision', e.target.value)} />
+                        <details className="mt-1 text-xs">
+                          <summary className="cursor-pointer text-brand-400">Specs</summary>
+                          {([['drawingNumber',sector.document],['tolerances',sector.tolerance],['finish',sector.finish]] as const).map(([k,label])=>
+                            <Field key={k} label={label}><Input value={l[k] ?? ''} onChange={e=>setLine(i,k,e.target.value)} /></Field>)}
+                          {l.unitCost !== undefined && <Field label="Imported unit cost"><Input type="number" min="0" step="0.0001" value={l.unitCost ?? ''} onChange={e=>setLine(i,'unitCost',e.target.value)}/></Field>}
+                        </details></td>
+                      <td className="td w-20"><Input aria-label="Quantity" type="number" min="0.0001" step="0.0001" value={l.quantity ?? ''} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></td>
+                      <td className="td w-20"><Input aria-label="Unit" value={l.unit ?? ''} onChange={(e) => setLine(i, 'unit', e.target.value)} /></td>
+                      <td className="td w-28"><Input aria-label="Unit price" type="number" min="0" step="0.0001" value={l.unitPrice ?? ''} onChange={(e) => setLine(i, 'unitPrice', e.target.value)} /></td>
+                      <td className="td w-20"><Input aria-label="Discount percent" type="number" min="0" step="0.01" value={l.discountPct ?? ''} onChange={(e) => setLine(i, 'discountPct', e.target.value)} /></td>
+                      <td className="td w-32 text-right tabular font-semibold text-slate-100">{fmtMoney(lineAmount(l), form.currency)}</td>
                       <td className="td w-10"><Button variant="ghost" size="sm" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            {form.customerId && lines.some(l=>l.partNumber?.trim()) &&
+              <PackSettings key={form.customerId} customer={form.customerId} parts={lines.map(l=>l.partNumber?.trim() || '').filter(Boolean)} />}
           </div>
         </div>
 

@@ -3,9 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, FileSearch, GitPullRequestArrow, Receipt, ShieldCheck, Wallet, CheckSquare } from 'lucide-react';
 import { api } from '../../api/client';
-import { Button, PageHeader, SectionCard, KeyValue, StatusBadge, SeverityBadge, Tabs, Tab, ErrorState, LoadingBlock, ConfirmDialog, Badge, Select, Field, Modal } from '../../components/ui';
+import { Button, PageHeader, SectionCard, KeyValue, StatusBadge, SeverityBadge, Tabs, Tab, ErrorState, LoadingBlock, ConfirmDialog, Badge, Select, Field, Input, Modal } from '../../components/ui';
 import { useAction } from '../../hooks/useAction';
-import { useAuth } from '../../stores/auth';
+import { usePlanUsage } from '../../hooks/usePlanUsage';
+import { can, useAuth } from '../../stores/auth';
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtPct, humanize } from '../../lib/format';
 import DiscrepancyDrawer from '../verification/DiscrepancyDrawer';
 
@@ -22,6 +23,17 @@ export default function OrderDetail() {
   const { user } = useAuth();
   const currency = user?.organization?.currency ?? 'INR';
   const canWrite = user?.permissions?.includes('*') || user?.permissions?.includes('orders:write');
+  const features = usePlanUsage()?.features;
+  const hasChanges = features?.includes('CHANGE_MANAGEMENT') && can(user?.permissions, 'changes:read');
+  const [invoiceTax, setInvoiceTax] = useState<string | null>(null);
+  const [partial,split] = useState(false);
+  const [targets,setTargets] = useState<Record<string,string>>({});
+  const billed = useQuery({queryKey:['order',id,'billed'],enabled:invoiceTax!==null && partial,
+    queryFn:()=>api.get<Record<string,number>>('/invoices/from-order/'+id+'/billed')});
+  const invoice = useAction(async (tax: string) =>
+    partial ? api.post<{id:string}>('/invoices/from-order/'+id+'/partial',{taxAmount:tax,targets:Object.fromEntries(Object.entries(targets).filter(([,v])=>v))}) :
+    api.post<{id:string}>(`/invoices/from-order/${id}?taxAmount=${encodeURIComponent(tax)}`, {}),
+    { invalidate: ['invoices', 'dashboard', 'change-requests', 'recovery', 'order'] });
   const [tab, setTab] = useState('overview');
   const [openDisc, setOpenDisc] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | 'cancel'>(null);
@@ -32,11 +44,11 @@ export default function OrderDetail() {
   const q = useQuery({ queryKey: ['order', id], queryFn: () => api.get<Detail>(`/orders/${id}`) });
   const verification = useQuery({ queryKey: ['order', id, 'verification'], queryFn: () => api.get<Verification>(`/orders/${id}/verification`) });
   const documents = useQuery({ queryKey: ['order', id, 'documents'], queryFn: () => api.get<Array<{ id: string; name: string; originalFilename?: string; category: string; status: string; currentVersion: number }>>(`/orders/${id}/documents`) });
-  const changeRequests = useQuery({ queryKey: ['change-requests', 'order', id], queryFn: () => api.get<Array<{ id: string; number: string; title: string; status: string; additionalCost: number }>>('/change-requests', { purchaseOrderId: id, pageSize: 50 }) });
+  const changeRequests = useQuery({ queryKey: ['change-requests', 'order', id], enabled: !!hasChanges, queryFn: () => api.get<Array<{ id: string; number: string; title: string; status: string; additionalCost: number }>>('/change-requests', { purchaseOrderId: id, pageSize: 50 }) });
   const customerId = q.data?.data.customer.id;
   const quotations = useQuery({ queryKey: ['accepted-quotes', customerId], queryFn: () => api.get<Array<{id: string; number: string; version: number; currency: string}>>('/orders/accepted-quotes', { customerId }), enabled: linkOpen && !!customerId });
 
-  const refresh = () => { void q.refetch(); void verification.refetch(); void documents.refetch(); void changeRequests.refetch(); };
+  const refresh = () => { void q.refetch(); void verification.refetch(); void documents.refetch(); if (hasChanges) void changeRequests.refetch(); };
   const run = useAction(async (action: { path: string; body?: unknown }) => api.post(`/orders/${id}/${action.path}`, action.body), { success: 'Order updated', invalidate: ['orders', 'order', '/orders', 'dashboard', 'approvals'], onError: () => undefined });
 
   const act = async (path: string, body?: unknown) => {
@@ -90,7 +102,7 @@ export default function OrderDetail() {
           <Tab id="overview" label="Overview" />
           <Tab id="lines" label="Lines" count={d.lines.length} />
           <Tab id="verification" label="Verification" count={disc.length} />
-          <Tab id="changes" label="Change requests" count={changeRequests.data?.data.length ?? undefined} />
+          {hasChanges && <Tab id="changes" label="Change requests" count={changeRequests.data?.data.length ?? undefined} />}
           <Tab id="documents" label="Documents" count={documents.data?.data.length ?? undefined} />
           <Tab id="costs" label="Costs & profitability" />
         </Tabs>
@@ -241,8 +253,33 @@ export default function OrderDetail() {
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {canWrite && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) && <Link to={`/change-requests?new=1&order=${id}`}><Button variant="secondary"><GitPullRequestArrow className="h-4 w-4" /> Log a customer change</Button></Link>}
-        {canWrite && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) && <Button variant="secondary" loading={run.loading} onClick={async () => { const res = await api.post(`/invoices/from-order/${id}`, {}); if (res.data) navigate(`/invoices/${(res.data as { id: string }).id}`); }}><Receipt className="h-4 w-4" /> Create invoice from order</Button>}
+        {hasChanges && can(user?.permissions, 'changes:write') && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) &&
+          <Button variant="secondary" onClick={() => navigate(`/change-requests?new=1&order=${id}`)}><GitPullRequestArrow size={16}/> Log a customer change</Button>}
+        {features?.includes('RECOVERY') && can(user?.permissions, 'recovery:write') && ['APPROVED', 'IN_PRODUCTION', 'COMPLETED'].includes(o.status) &&
+          <Button variant="secondary" onClick={() => {split(false);setTargets({});setInvoiceTax('');}}><Receipt size={16}/> Create invoice from order</Button>}
+        <Modal open={invoiceTax !== null} onClose={() => setInvoiceTax(null)} title="Create invoice from order" size="sm"
+          footer={<Button disabled={invoice.loading || (partial && (billed.isFetching || !billed.data || billed.isError || !Object.values(targets).some(Boolean))) || !/^\d+(?:\.\d{1,2})?$/.test(invoiceTax ?? '')} loading={invoice.loading} onClick={async () => {
+            if (invoiceTax === null) return;
+            const result = await invoice.run(invoiceTax);
+            if (result) navigate('/invoices/' + result.id);
+          }}>Create invoice</Button>}>
+          <p className="mb-3 text-sm">Order {o.number} · {o.currency} · Tax rate {fmtNum(o.taxPct)}%. Check earlier revisions and enter tax for this invoice only.</p>
+          <label className="block text-sm"><input type="checkbox" checked={partial} onChange={e=>split(e.target.checked)}/> Bill selected quantities</label>
+          {!partial ? <p className="my-2 text-sm">All remaining quantities and approved extras will be billed.</p> :
+            <div className="my-3 max-h-60 space-y-2 overflow-auto">
+              <p className="text-sm">Enter the total through this delivery. If 40 were billed and 20 more shipped, enter 60. Leave other lines blank. Extras stay unbilled.</p>
+              {billed.isError ? <p role="alert">Cannot check earlier invoices. Reopen to retry.</p> : billed.data && d.lines.map(l=>{
+                const prior=Number(billed.data.data[l.id] || 0);
+                return <Field key={l.id} label={l.description+' · '+prior+' of '+l.quantity+' billed'}>
+                  <Input aria-label={'Cumulative '+l.description} type="number" min={prior} max={l.quantity} step="0.0001" disabled={prior>=l.quantity}
+                    value={targets[l.id] ?? ''} onChange={e=>setTargets({...targets,[l.id]:e.target.value})}/>
+                </Field>;
+              })}
+            </div>}
+          <Field label="Confirmed invoice tax amount" required hint="Enter 0 only when no tax applies.">
+            <Input aria-label="Confirmed invoice tax amount" inputMode="decimal" value={invoiceTax ?? ''} onChange={e => setInvoiceTax(e.target.value)}/>
+          </Field>
+        </Modal>
         <Link to={`/orders/${id}/compare`}><Button variant="ghost">Open comparison workspace</Button></Link>
       </div>
 
@@ -252,9 +289,9 @@ export default function OrderDetail() {
         <Field label="Quotation" required><Select value={linkQuotation} onChange={(e) => setLinkQuotation(e.target.value)}><option value="">Select…</option>{(quotations.data?.data ?? []).map((qt) => <option key={qt.id + '/' + qt.version} value={qt.id + '/' + qt.version}>{qt.number} · v{qt.version} · {qt.currency}</option>)}</Select></Field>
       </Modal>
       {production && (
-        <Modal open onClose={() => setProduction(null)} title="Update production status" size="sm" footer={<><Button variant="secondary" onClick={() => setProduction(null)}>Cancel</Button><Button loading={run.loading} onClick={async () => { await act('production', { status: production.status, progressPct: production.progress }); setProduction(null); }}>Save</Button></>}>
-          <Field label="Status"><Select value={production.status} onChange={(e) => setProduction({ ...production, status: e.target.value })}>{['NOT_STARTED', 'IN_PROGRESS', 'PAUSED', 'COMPLETED'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</Select></Field>
-          <Field label={`Progress (${production.progress}%)`}><input type="range" min={0} max={100} value={production.progress} onChange={(e) => setProduction({ ...production, progress: Number(e.target.value) })} className="mt-2 w-full accent-brand-500" /></Field>
+        <Modal open onClose={() => setProduction(null)} title="Update production status" size="sm" footer={<><Button variant="secondary" onClick={() => setProduction(null)}>Cancel</Button><Button loading={run.loading} onClick={async () => { if (await act('production', { status: production.status, progressPct: production.progress })) setProduction(null); }}>Save</Button></>}>
+          <Field label="Status"><Select value={production.status} onChange={(e) => setProduction({ status: e.target.value, progress: e.target.value === 'COMPLETED' ? 100 : e.target.value === 'NOT_STARTED' ? 0 : production.progress })}>{['NOT_STARTED', 'IN_PROGRESS', 'PAUSED', 'COMPLETED'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</Select></Field>
+          <Field label={`Progress (${production.progress}%)`}><input type="range" disabled={['NOT_STARTED', 'COMPLETED'].includes(production.status)} min={0} max={100} value={production.progress} onChange={(e) => setProduction({ ...production, progress: Number(e.target.value) })} className="mt-2 w-full accent-brand-500" /></Field>
         </Modal>
       )}
     </div>

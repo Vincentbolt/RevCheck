@@ -30,22 +30,41 @@ public class WebhookDispatcher {
     private final WebhookDeliveryRepository deliveries;
     private final ObjectMapper json;
 
+    private final OutboundPolicy outbound;
+    private final com.revcheck.subscription.UsageService usage;
+    public static final java.util.Set<String> EVENTS = java.util.Set.of("CHANGE_APPROVED", "CHARGE_MISSING");
+
     @Transactional
-    public int publish(UUID org, String event, Object payload) {
-        JsonNode body = json.valueToTree(payload);
-        int n = 0;
+    public void publish(UUID org, String event, UUID orderId, UUID changeId) {
+        if (!EVENTS.contains(event) || !usage.hasFeature(org, "WEBHOOKS")) return;
         for (WebhookEndpoint ep : endpoints.findByOrganizationIdAndIsActiveTrue(org)) {
-            boolean wants = ep.getEvents() == null || ep.getEvents().isEmpty() || ep.getEvents().toString().contains("\"*\"") || ep.getEvents().toString().toUpperCase().contains("\"" + event.toUpperCase() + "\"");
-            if (!wants) continue;
-            WebhookDelivery d = new WebhookDelivery();
-            d.setEndpointId(ep.getId());
-            d.setEvent(event);
-            d.setPayload(body);
-            d.setNextRetryAt(Instant.now());
-            deliveries.save(d);
-            n++;
+            // Legacy '*' endpoints opted into pings only. Only new explicit event subscriptions receive IDs.
+            if (ep.getEvents() == null || !ep.getEvents().isArray()) continue;
+            for (JsonNode name : ep.getEvents()) {
+                if (event.equals(name.asText())) {
+                    queue(ep, event, java.util.Map.of("orderId", orderId, "changeId", changeId, "at", Instant.now().toString()));
+                    break;
+                }
+            }
         }
-        return n;
+    }
+
+    @Transactional
+    public int ping(WebhookEndpoint ep) {
+        if (!ep.isActive()) return 0;
+        outbound.checked(ep.getUrl());
+        queue(ep, "ping", java.util.Map.of("message", "RevCheck webhook test", "at", Instant.now().toString()));
+        return 1;
+    }
+
+    private void queue(WebhookEndpoint ep, String event, Object payload) {
+        WebhookDelivery d = new WebhookDelivery();
+        d.setEndpointId(ep.getId());
+        d.setOrganizationId(ep.getOrganizationId());
+        d.setEvent(event);
+        d.setPayload(json.valueToTree(payload));
+        d.setNextRetryAt(Instant.now());
+        deliveries.save(d);
     }
 
     @Async("jobExecutor")
@@ -62,23 +81,23 @@ public class WebhookDispatcher {
         WebhookDelivery d = deliveries.findById(deliveryId).orElse(null);
         if (d == null || !"PENDING".equals(d.getStatus())) return;
         WebhookEndpoint ep = endpoints.findById(d.getEndpointId()).orElse(null);
-        if (ep == null || !ep.isActive()) { d.setStatus("FAILED"); d.setErrorMessage("Endpoint removed or disabled"); deliveries.save(d); return; }
+        if (ep == null || !ep.isActive() || !ep.getOrganizationId().equals(d.getOrganizationId()) || !usage.hasFeature(d.getOrganizationId(), "WEBHOOKS")) { d.setStatus("FAILED"); d.setErrorMessage("Endpoint removed or disabled"); deliveries.save(d); return; }
         String body = d.getPayload().toString();
         String signature = hmac(ep.getSecret(), body);
         try {
-            var response = RestClient.create().post().uri(ep.getUrl()).header("Content-Type", "application/json")
+            var response = outbound.client().post().uri(outbound.checked(ep.getUrl())).header("Content-Type", "application/json")
                     .header("X-RevCheck-Event", d.getEvent()).header("X-RevCheck-Signature", "sha256=" + signature).header("X-RevCheck-Delivery", d.getId().toString())
-                    .body(body).retrieve().toEntity(String.class);
+                    .body(body).retrieve().toBodilessEntity();
             d.setResponseCode(response.getStatusCode().value());
             d.setAttempts(d.getAttempts() + 1);
             d.setStatus(response.getStatusCode().is2xxSuccessful() ? "DELIVERED" : "FAILED");
-            d.setDeliveredAt(Instant.now());
+            if ("DELIVERED".equals(d.getStatus())) { d.setDeliveredAt(Instant.now()); d.setErrorMessage(null); }
             if (!"DELIVERED".equals(d.getStatus())) d.setErrorMessage("HTTP " + response.getStatusCode().value());
         } catch (Exception e) {
             d.setAttempts(d.getAttempts() + 1);
-            if (d.getAttempts() >= 6) { d.setStatus("FAILED"); d.setErrorMessage(abbreviate(e.getMessage())); }
+            if (d.getAttempts() >= 6) { d.setStatus("FAILED"); d.setErrorMessage("Delivery failed. Verify destination and response status."); }
             else d.setNextRetryAt(Instant.now().plusSeconds((long) Math.pow(4, d.getAttempts())));
-            if (d.getErrorMessage() == null) d.setErrorMessage(abbreviate(e.getMessage()));
+            if (d.getErrorMessage() == null) d.setErrorMessage("Delivery failed. Verify destination and response status.");
         }
         deliveries.save(d);
     }

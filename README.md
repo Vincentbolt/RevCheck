@@ -12,7 +12,8 @@
   <img alt="Spring Boot 3.5" src="https://img.shields.io/badge/Spring%20Boot-3.5-4D8E32">
   <img alt="Node.js 20 or newer" src="https://img.shields.io/badge/Node.js-%E2%89%A520-339933">
   <img alt="PostgreSQL 17 in Docker Compose" src="https://img.shields.io/badge/PostgreSQL-17-336791">
-  <img alt="17 frontend tests passing" src="https://img.shields.io/badge/frontend%20tests-17%20passing-15803D">
+  <img alt="18 frontend tests passing" src="https://img.shields.io/badge/frontend%20tests-18%20passing-15803D">
+  <img alt="43 backend tests passing" src="https://img.shields.io/badge/backend%20tests-43%20passing-15803D">
 </p>
 
 <p align="center"><strong>Order verification and revenue recovery for manufacturers</strong></p>
@@ -37,6 +38,10 @@ A machine shop quotes 500 shafts at ₹500 each. The customer sends a purchase o
 > [!IMPORTANT]
 > Financial exposure is an amount to investigate. In the example above, the customer may have negotiated the lower price. Confirm the agreed quotation revision and the actual invoice before reporting a financial benefit.
 
+## Deployment preparation
+
+See [the release guide](documentation/phase-2.md) for separate native and Docker setup, production checks, a list of changed files and remaining cloud tests. The [Render Blueprint](render.yaml) requires a separate database, object storage and email credentials.
+
 ## Quick start
 
 Use Docker Desktop with Compose v2 for a local evaluation. Run the following PowerShell commands from the repository root, alongside [docker-compose.yml](docker-compose.yml).
@@ -47,12 +52,12 @@ Create a local configuration file only if one does not already exist.
 
 ```powershell
 if (-not (Test-Path .env)) {
-    Copy-Item .env.example .env
+    .\scripts\new-local-env.ps1
 }
 notepad .env
 ```
 
-Review the [environment template](.env.example) and set these values before starting the services.
+Review the [Docker template](deployment/compose.env.example) and set these values before starting the services.
 
 | Variable | Local configuration |
 | --- | --- |
@@ -135,7 +140,7 @@ flowchart LR
 
 ## Development
 
-For local development without Docker, install **JDK 21**, **Maven 3.9+**, **Node.js 20+** with npm and **PostgreSQL 15+**. Create a local database named `revcheck` and configure the connection in `.env`.
+For local development without Docker, install **JDK 21**, **Maven 3.9+**, **Node.js 20+** with npm and **PostgreSQL 15+**. Create a local database named `revcheck`. For a new native checkout copy `.env.example` to `.env`, then set database, JWT and administrator credentials. Keep Docker and native settings separate.
 
 Set `APP_BASE_URL` and `CORS_ALLOWED_ORIGINS` to `http://localhost:5173` for Vite. The development server proxies `/api` requests to the backend on port `8080`.
 

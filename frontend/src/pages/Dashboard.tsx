@@ -1,3 +1,5 @@
+import { moduleFeature, usePlanUsage } from '../hooks/usePlanUsage';
+import { profileFor } from '../lib/industries';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -13,9 +15,10 @@ import { Badge, Button, PageHeader, SectionCard, StatCard, SkeletonCards, ErrorS
 import { BarList, COLORS, CATEGORY_COLOR, SEVERITY_COLOR, chartTooltip, axisTick, shortMonth } from '../components/ChartKit';
 import { fmtCompact, fmtMoney, fmtNum, fmtPct, humanize, severityDot } from '../lib/format';
 
-interface Roi { verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
+interface Roi { currencyReview?: boolean; verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
 interface Kpis {
   ordersAnalysed: number; totalOrderValue: number; ordersAwaitingVerification: number; ordersApproved: number; ordersWithCritical: number; financialExposure: number;
+  byCurrency?: Array<{currency:string;amount:number;exposure:number}>;
   pendingCommercialChanges: number; unbilledAdditionalWork: number | null; unbilledByCurrency: Array<{currency: string; amount: number; cost: number; contribution: number}>; verifiedRevenueRecovered: number; verifiedProfitProtected: number; averageOrderMarginPct: number;
   averageVerificationMinutes: number; pendingApprovals: number; aiSuccessRatePct: number; extractionOutcomes: {succeeded: number; finished: number}; subscriptionRoi: Roi;
 }
@@ -40,45 +43,84 @@ export default function Dashboard() {
   const [expanded, setExpanded] = useState(false);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const usage = usePlanUsage();
+  const sector = profileFor(user?.organization?.industry);
   const currency = user?.organization?.currency ?? 'INR';
-  const q = useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<DashboardData>('/dashboard') });
+  const q = useQuery({ queryKey: ['dashboard', user?.organizationId], staleTime: 0, queryFn: () => api.get<DashboardData>('/dashboard') });
   const d = q.data?.data;
   const k = d?.kpis;
 
+  const access = (path: string, permission: string) => {
+    const feature = moduleFeature[path.split('?')[0]];
+    return can(user?.permissions, permission) && (!feature || !!usage?.features.includes(feature));
+  };
+  const destination = (path: string, permission: string) =>
+    access(path, permission) ? () => navigate(path) : undefined;
+  const steps = [
+    ['Customer', '/customers', 'customers:read'],
+    ['Quotation', '/quotations', 'quotations:read'],
+    ['Purchase order', '/orders', 'orders:read'],
+    ['Findings', '/discrepancies', 'discrepancies:read'],
+    ['Changes', '/change-requests', 'changes:read'],
+    ['Invoices', '/invoices', 'recovery:read'],
+  ].filter(([, path, permission]) => access(path, permission));
+  const firstOrder = k?.ordersAnalysed === 0;
   const attention = k ? [
-    { label: 'Orders with critical findings', detail: 'Review before production', count: k.ordersWithCritical, to: '/orders?risk=CRITICAL', tone: 'bg-rose-400', chip: 'bg-rose-500/15 text-rose-300 ring-rose-400/30' },
-    { label: 'Orders awaiting verification', detail: 'Compare with the approved quote', count: k.ordersAwaitingVerification, to: '/orders?verification=PENDING', tone: 'bg-amber-400', chip: 'bg-amber-500/10 text-amber-300 ring-amber-400/25' },
-    { label: 'Commercial changes pending', detail: 'Check costs and customer decisions', count: k.pendingCommercialChanges, to: '/change-requests', tone: 'bg-orange-400', chip: 'bg-orange-500/10 text-orange-300 ring-orange-400/25' },
-    { label: 'Approvals pending', detail: 'Review approval requests', count: k.pendingApprovals, to: '/approvals', tone: 'bg-sky-400', chip: 'bg-sky-500/10 text-sky-300 ring-sky-400/25' },
-  ].filter((a) => a.count > 0) : [];
+    { label: 'Orders with critical findings', detail: 'Review before production', count: k.ordersWithCritical, permission: 'orders:read', to: '/orders?risk=CRITICAL', tone: 'bg-rose-400', chip: 'bg-rose-500/15 text-rose-300 ring-rose-400/30' },
+    { label: 'Orders awaiting verification', detail: 'Compare with the approved quote', count: k.ordersAwaitingVerification, permission: 'orders:read', to: '/orders?verification=PENDING', tone: 'bg-amber-400', chip: 'bg-amber-500/10 text-amber-300 ring-amber-400/25' },
+    { label: 'Commercial changes pending', detail: 'Check costs and customer decisions', count: k.pendingCommercialChanges, permission: 'changes:read', to: '/change-requests', tone: 'bg-orange-400', chip: 'bg-orange-500/10 text-orange-300 ring-orange-400/25' },
+    { label: 'Approvals pending', detail: 'Review approval requests', count: k.pendingApprovals, permission: 'approvals:read', to: '/approvals', tone: 'bg-sky-400', chip: 'bg-sky-500/10 text-sky-300 ring-sky-400/25' },
+  ].filter((a) => a.count > 0 && access(a.to, a.permission)) : [];
 
   return (
     <div className="desk">
       <PageHeader
-        title="Executive Dashboard"
-        subtitle={user?.organization ? `${user.organization.name} · Order overview in ${currency} · No currency conversion` : undefined}
+        title={sector.name + " dashboard"}
+        subtitle={user?.organization ? `${user.organization.name} · ${currency} · No currency conversion` : undefined}
         actions={(
           <>
+            <a href="/assets/RevCheck-Start-Here.html" target="_blank" rel="noopener noreferrer" className="self-center text-sm font-medium text-brand-400 underline underline-offset-4">First order guide</a>
             {can(user?.permissions, 'documents:write') && <Button variant="secondary" onClick={()=>navigate('/documents?upload=1')}><FileSearch size={16}/> Upload documents</Button>}
             {can(user?.permissions, 'orders:write') && <Button onClick={()=>navigate('/orders/new')}>New purchase order</Button>}
           </>
         )}
       />
 
+      {k?.byCurrency?.some(row => row.currency !== currency) && <section className="card mb-4 p-4" aria-label="Currency breakdown">
+        <h2 className="font-semibold">Order totals by currency</h2>
+        <p className="text-sm">Money charts and headline order amounts use {currency} only. Counts include all currencies.</p>
+        {k.byCurrency.map(row => <p key={row.currency} className="mt-2 text-sm">{row.currency} · Orders {fmtMoney(row.amount, row.currency)} · Exposure {fmtMoney(row.exposure, row.currency)}</p>)}
+      </section>}
+      <section className="card mb-5 p-4 sm:p-5" aria-label="Order workflow">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div>
+          <h2 className="mb-1 text-base font-semibold">{firstOrder ? 'Your first order' : 'Order workflow'}</h2>
+          <p className="text-slate-400">{sector.check}</p>
+          {usage?.plan && can(user?.permissions, 'subscription:read') && (
+            <Link className="mt-1 inline-block text-xs text-slate-400 hover:underline" to="/settings/subscription">
+              {humanize(usage.plan)} · {usage.ordersUsed}{usage.ordersIncluded ? ' / ' + usage.ordersIncluded : ''} orders {usage.period === 'TOTAL' ? 'in evaluation' : 'this month'}{usage.trialDaysLeft != null && (usage.trialDaysLeft ? ' · Trial ends ' + new Date(usage.trialEndsAt!).toLocaleDateString() + ' · ' + usage.trialDaysLeft + (usage.trialDaysLeft === 1 ? ' day left' : ' days left') : ' · Trial ended')} · Manage plan
+            </Link>
+          )}
+        </div>
+        {can(user?.permissions, 'reports:read') && <button className="font-medium underline" onClick={() => navigate('/reports?view=' + sector.report)}>{sector.insight} →</button>}
+        </div>
+        {steps.length > 0 && <ol className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:flex">
+          {steps.map(([label, path], i) => <li key={path} className="flex-1">
+            <Link to={path} className="flex h-full items-center gap-2 rounded-lg border border-slate-500/25 px-3 py-2 text-[13px] font-medium transition hover:border-brand-400 hover:bg-brand-500/10">
+              <span className="text-xs tabular-nums text-brand-300">{String(i+1).padStart(2,'0')}</span>{label}
+            </Link>
+          </li>)}
+        </ol>}
+        {firstOrder && <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-500/20 pt-4 text-sm">
+          <p className="flex-1 basis-64">Start with a customer and an accepted quotation. Link the purchase order to compare prices, quantities and revisions.</p>
+          {can(user?.permissions,'customers:write') && <Link className="font-semibold text-brand-300" to="/customers?new=1">Add customer →</Link>}
+          {can(user?.permissions,'quotations:write') && <Link className="font-semibold text-brand-300" to="/quotations/new">Create quotation →</Link>}
+        </div>}
+      </section>
       {q.error ? <ErrorState message={q.error.message} onRetry={() => void q.refetch()} /> : !d ? <SkeletonCards count={4} /> : (
         <>
-          {/* ── KPI grid ────────────────────────────────────────────────── */}
-          <div className="desk-metrics mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Orders received" value={fmtNum(k!.ordersAnalysed)} sub={`${fmtMoney(k!.totalOrderValue, currency)} total order value`} icon={<ClipboardList className="h-4 w-4" />} onClick={() => navigate('/orders')} />
-            <StatCard label="Financial exposure" value={fmtMoney(k!.financialExposure, currency)} sub="Open findings across orders" tone={k!.financialExposure > 0 ? 'danger' : 'success'} icon={<AlertTriangle className="h-4 w-4" />} onClick={() => navigate('/discrepancies?status=OPEN')} />
-            <StatCard label="Approved awaiting billing"
-              value={k!.unbilledByCurrency.length > 1 ? 'Multiple currencies' : fmtMoney(k!.unbilledAdditionalWork ?? 0, k!.unbilledByCurrency[0]?.currency ?? currency)}
-              sub={k!.unbilledByCurrency.length === 1 ? k!.unbilledByCurrency.map(r => 'Cost ' + fmtMoney(r.cost, r.currency) + ' · Contribution ' + fmtMoney(r.contribution, r.currency)).join('') : k!.unbilledByCurrency.length ? 'See More analysis by currency' : 'No unbilled approved charges'} tone="warning" icon={<Receipt className="h-4 w-4" />} onClick={() => navigate('/recovery')} />
-            <StatCard label="Verified revenue recovered" value={fmtMoney(k!.verifiedRevenueRecovered, currency)} sub={`${fmtNum(k!.subscriptionRoi.hoursSaved)} hours saved`} tone="success" icon={<Wallet className="h-4 w-4" />} onClick={() => navigate('/recovery?tab=roi')} />
-          </div>
-
           {/* ── Review queue ─────────────────────────────────────────── */}
-          <div className="card desk-queue overflow-hidden">
+          <div className="card mb-5 desk-queue overflow-hidden">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3">
               <h2 className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500">Review queue</h2>
               <span className="bg-white/[0.04] px-2 py-0.5 text-[11px] font-semibold text-slate-400 ring-1 ring-white/10">{attention.length} categories</span>
@@ -100,11 +142,22 @@ export default function Dashboard() {
             ) : (
               <div className="flex items-center gap-3 px-4 py-3.5">
                 <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                <p className="text-[13.5px] font-medium text-slate-200">All clear — nothing needs your attention right now.</p>
+                <p className="text-[13.5px] font-medium text-slate-200">{firstOrder ? 'Orders will appear here when they need review.' : 'No pending items in your review queue.'}</p>
               </div>
             )}
           </div>
 
+          {/* ── KPI grid ────────────────────────────────────────────────── */}
+          <div className="desk-metrics mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Orders received" value={fmtNum(k!.ordersAnalysed)} sub={`${fmtMoney(k!.totalOrderValue, currency)} total order value`} icon={<ClipboardList className="h-4 w-4" />} onClick={destination('/orders', 'orders:read')} />
+            <StatCard label="Financial exposure" value={fmtMoney(k!.financialExposure, currency)} sub="Open findings across orders" tone={k!.financialExposure > 0 ? 'danger' : 'success'} icon={<AlertTriangle className="h-4 w-4" />} onClick={destination('/discrepancies?status=OPEN', 'discrepancies:read')} />
+            <StatCard label="Approved awaiting billing"
+              value={k!.unbilledByCurrency.length > 1 ? 'Multiple currencies' : fmtMoney(k!.unbilledAdditionalWork ?? 0, k!.unbilledByCurrency[0]?.currency ?? currency)}
+              sub={k!.unbilledByCurrency.length === 1 ? k!.unbilledByCurrency.map(r => 'Cost ' + fmtMoney(r.cost, r.currency) + ' · Contribution ' + fmtMoney(r.contribution, r.currency)).join('') : k!.unbilledByCurrency.length ? 'See More analysis by currency' : 'No unbilled approved charges'} tone="warning" icon={<Receipt className="h-4 w-4" />} onClick={destination('/recovery', 'recovery:read')} />
+            <StatCard label="Verified revenue recovered" value={k!.subscriptionRoi.currencyReview ? "Review currencies" : fmtMoney(k!.verifiedRevenueRecovered, currency)} sub={`${fmtNum(k!.subscriptionRoi.hoursSaved)} hours saved`} tone="success" icon={<Wallet className="h-4 w-4" />} onClick={destination('/recovery?tab=roi', 'recovery:read')} />
+          </div>
+
+          {!firstOrder && <>
           {/* ── Trends ──────────────────────────────────────────────────── */}
           <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
             <SectionCard title="Financial exposure by order month" subtitle="Open findings by order date" className="xl:col-span-2">
@@ -151,6 +204,7 @@ export default function Dashboard() {
             </SectionCard>
           </div>
 
+          </>}
           <details className="desk-more mt-5" onToggle={e=>setExpanded(e.currentTarget.open)}>
             <summary className="cursor-pointer border border-white/15 p-4 text-sm font-semibold hover:bg-white/5">More analysis · Margins, workload, deliveries and activity</summary>
             {k!.unbilledByCurrency.map(r => <div key={r.currency} className="border border-white/15 p-4 text-sm">
@@ -159,10 +213,10 @@ export default function Dashboard() {
             </div>)}
             {expanded && <>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard label="Average order margin" value={fmtPct(k!.averageOrderMarginPct)} sub={`${k!.ordersWithCritical} orders with critical findings`} tone={k!.ordersWithCritical > 0 ? 'warning' : 'default'} icon={<Wallet className="h-4 w-4" />} onClick={() => navigate('/risk')} />
-            <StatCard label="Verified profit protected" value={fmtMoney(k!.verifiedProfitProtected, currency)} sub="Finance-verified · never auto-counted" tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={() => navigate('/recovery?tab=roi')} />
-            <StatCard label="Approvals pending" value={fmtNum(k!.pendingApprovals)} sub={`${k!.pendingCommercialChanges} commercial changes open`} icon={<CheckSquare className="h-4 w-4" />} onClick={() => navigate('/approvals')} />
-            <StatCard label="Extraction jobs succeeded" value={k!.extractionOutcomes.succeeded + ' / ' + k!.extractionOutcomes.finished} sub="Finished jobs only · Accuracy requires field review" tone="info" icon={<Bot className="h-4 w-4" />} onClick={() => navigate('/documents')} />
+            <StatCard label="Average order margin" value={fmtPct(k!.averageOrderMarginPct)} sub={`${k!.ordersWithCritical} orders with critical findings`} tone={k!.ordersWithCritical > 0 ? 'warning' : 'default'} icon={<Wallet className="h-4 w-4" />} onClick={destination('/risk', 'orders:read')} />
+            <StatCard label="Verified profit protected" value={k!.subscriptionRoi.currencyReview ? "Review currencies" : fmtMoney(k!.verifiedProfitProtected, currency)} sub="Finance-verified · never auto-counted" tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={destination('/recovery?tab=roi', 'recovery:read')} />
+            <StatCard label="Approvals pending" value={fmtNum(k!.pendingApprovals)} sub={`${k!.pendingCommercialChanges} commercial changes open`} icon={<CheckSquare className="h-4 w-4" />} onClick={destination('/approvals', 'approvals:read')} />
+            <StatCard label="Extraction jobs succeeded" value={k!.extractionOutcomes.succeeded + ' / ' + k!.extractionOutcomes.finished} sub="Finished jobs only · Accuracy requires field review" tone="info" icon={<Bot className="h-4 w-4" />} onClick={destination('/documents', 'documents:read')} />
             </div>
           <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
             <SectionCard title="Expected vs current margin" subtitle="Quoted margin against the margin after accepted changes">
@@ -173,7 +227,7 @@ export default function Dashboard() {
                     <XAxis dataKey="month" tick={axisTick} axisLine={false} tickLine={false} dy={6} tickFormatter={shortMonth} />
                     <YAxis tick={axisTick} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => `${Math.round(Number(v))}%`} />
                     <Tooltip {...chartTooltip} formatter={(v) => [fmtPct(Number(v), 2), undefined]} />
-                    <Legend wrapperStyle={{ fontSize: 12 }} iconType="plainline" />
+                    <Legend wrapperStyle={{ fontSize: 14 }} iconType="plainline" />
                     <Line type="monotone" dataKey="expected" name="Quoted margin" stroke={COLORS.slate} strokeWidth={2} dot={false} />
                     <Line type="monotone" dataKey="actual" name="Current margin" stroke={COLORS.brand} strokeWidth={2} dot={false} />
                   </LineChart>
@@ -200,7 +254,7 @@ export default function Dashboard() {
                   <BarChart data={d.discrepancyCategories} layout="vertical" margin={{ top: 4, right: 24, bottom: 0, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={COLORS.grid} horizontal={false} />
                     <XAxis type="number" tick={axisTick} axisLine={false} tickLine={false} allowDecimals={false} />
-                    <YAxis type="category" dataKey="category" tick={{ ...axisTick, fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} width={96} tickFormatter={(v) => humanize(String(v))} />
+                    <YAxis type="category" dataKey="category" tick={{ ...axisTick, fill: 'var(--chart-axis)', fontSize: 13 }} axisLine={false} tickLine={false} width={108} tickFormatter={(v) => humanize(String(v))} />
                     <Tooltip {...chartTooltip} formatter={(v) => [fmtNum(Number(v)), 'Findings']} />
                     <Bar dataKey="count" radius={[0, 0, 0, 0]}>
                       {d.discrepancyCategories.map((c) => <Cell key={c.category} fill={CATEGORY_COLOR[c.category] ?? COLORS.slate} />)}
@@ -256,13 +310,13 @@ export default function Dashboard() {
             <SectionCard title="Most frequently changed specifications" subtitle="Fields customers change most often on their orders" flush>
               <BarList items={d.frequentSpecChanges.slice(0, 6).map((f) => ({ key: f.field_name, label: f.field_name.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), value: f.count, tone: COLORS.sky }))} format={(v) => `${fmtNum(v)}×`} to={(k) => `/discrepancies?field=${encodeURIComponent(k)}`} />
             </SectionCard>
-            <SectionCard title="Verified return on RevCheck" subtitle="Only finance-verified benefits are counted">
-              <div className="flex min-h-[180px] flex-wrap justify-center items-center gap-5">
+            <SectionCard title="Verified return on RevCheck" subtitle="Net benefit excludes recovered sales and hours">
+              {k!.subscriptionRoi.currencyReview ? <p>{k!.subscriptionRoi.note}</p> : <div className="flex min-h-[180px] flex-wrap justify-center items-center gap-5">
                 <div className="relative h-[150px] w-[150px] shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={[{ name: 'Revenue recovered', value: k!.subscriptionRoi.verifiedRevenueRecovered }, { name: 'Profit protected', value: k!.subscriptionRoi.verifiedProfitProtected }, { name: 'Expenditure avoided', value: k!.subscriptionRoi.avoidedExpenditure }]} dataKey="value" innerRadius={52} outerRadius={70} paddingAngle={3} stroke="none">
-                        <Cell fill={COLORS.emerald} /><Cell fill={COLORS.brand} /><Cell fill={COLORS.sky} />
+                      <Pie data={[{ name: 'Profit protected', value: k!.subscriptionRoi.verifiedProfitProtected }, { name: 'Expenditure avoided', value: k!.subscriptionRoi.avoidedExpenditure }]} dataKey="value" innerRadius={52} outerRadius={70} paddingAngle={3} stroke="none">
+                        <Cell fill={COLORS.brand} /><Cell fill={COLORS.sky} />
                       </Pie>
                       <Tooltip {...chartTooltip} formatter={(v) => [fmtMoney(Number(v), currency), undefined]} />
                     </PieChart>
@@ -277,9 +331,9 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2"><span className="h-2 w-2 bg-brand-400" /><span className="flex-1 text-slate-400">Profit protected</span><span className="tabular font-semibold text-slate-100">{fmtCompact(k!.subscriptionRoi.verifiedProfitProtected)}</span></div>
                   <div className="flex items-center gap-2"><span className="h-2 w-2 bg-sky-400" /><span className="flex-1 text-slate-400">Expenditure avoided</span><span className="tabular font-semibold text-slate-100">{fmtCompact(k!.subscriptionRoi.avoidedExpenditure)}</span></div>
                   <p className="pt-1 text-[11.5px] leading-relaxed text-slate-500">{k!.subscriptionRoi.pendingVerification > 0 ? `${k!.subscriptionRoi.pendingVerification} benefit record(s) awaiting finance verification.` : k!.subscriptionRoi.note}</p>
-                  <Link to="/recovery?tab=roi" className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-300 hover:text-brand-200">Verify benefits <ArrowRight className="h-3 w-3" /></Link>
+                  {access('/recovery', 'recovery:read') && <Link to="/recovery?tab=roi"  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-300 hover:text-brand-200">Verify benefits <ArrowRight className="h-3 w-3" /></Link>}
                 </div>
-              </div>
+              </div>}
             </SectionCard>
           </div>
 
@@ -313,7 +367,7 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               </div>
             </SectionCard>
-            <SectionCard title="Recent activity" subtitle="Latest decisions, exports and verifications" actions={<Link to="/activity" className="text-[12px] font-medium text-brand-300 hover:text-brand-200">View all</Link>} flush>
+            <SectionCard title="Recent activity" subtitle="Latest decisions, exports and verifications" actions={can(user?.permissions, 'audit:read') && <Link to="/activity" className="text-[12px] font-medium text-brand-300 hover:text-brand-200">View all</Link>} flush>
               <ul className="divide-y divide-white/[0.04]">
                 {d.recentActivity.slice(0, 8).map((a, i) => (
                   <li key={`${a.action}-${i}`} className="flex items-start gap-3 px-4 py-2.5">
@@ -332,7 +386,7 @@ export default function Dashboard() {
               [FileSearch, 'Upload customer documents', 'PDF, Excel, CSV, Word, images or email — extracted with source evidence.', '/documents?upload=1'],
               [GitPullRequestArrow, 'Log a customer change', 'Cost the additional work and route it for approval.', '/change-requests?new=1'],
               [Bell, 'Ask RevCheck Copilot', 'Natural-language answers from your own records.', '/copilot'],
-            ] as Array<[LucideIcon, string, string, string]>).map(([Icon, t, s, to]) => (
+            ] as Array<[LucideIcon, string, string, string]>).filter(([, , , to]) => access(to, to.startsWith('/documents') ? 'documents:write' : to.startsWith('/change') ? 'changes:write' : 'copilot:use')).map(([Icon, t, s, to]) => (
               <Link key={to} to={to} className="card group flex items-start gap-3 p-4 transition hover:bg-white/[0.03]">
                 <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 transition group-hover:text-brand-300" />
                 <div><p className="text-[13.5px] font-semibold text-slate-100">{t}</p><p className="mt-0.5 text-[12px] text-slate-500">{s}</p></div>
