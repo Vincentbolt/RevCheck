@@ -63,6 +63,8 @@ public class BusinessRuleService {
     @Transactional
     public BusinessRule update(UUID id, RuleRequest r) {
         BusinessRule b = repository.findById(id).orElseThrow(() -> ApiException.notFound("Business rule"));
+        if ("PRICE_VARIANCE".equals(b.getCode()) && ((r.thresholdValue() != null && r.thresholdValue().signum() < 0)
+                || (r.tolerancePct() != null && r.tolerancePct().signum() < 0))) throw ApiException.badRequest("Price limits cannot be negative.");
         if (r.name() != null) b.setName(r.name());
         if (r.severity() != null) b.setSeverity(r.severity().toUpperCase());
         if (r.approverRole() != null) b.setApproverRole(r.approverRole().toUpperCase());

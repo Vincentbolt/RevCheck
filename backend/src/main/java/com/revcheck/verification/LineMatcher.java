@@ -91,12 +91,13 @@ public final class LineMatcher {
     /** Normalizes measurement units so PCS/EA/PCS/NOS/PIECE compare equal, and handles KG/GM, M/MM pairs by prefix. */
     public static String normalizeUnit(String u) {
         if (u == null) return "";
-        String s = u.trim().toUpperCase();
+        String s = u.trim().toUpperCase(java.util.Locale.ROOT);
         return switch (s) {
             case "PCS", "PC", "EA", "NOS", "PIECE", "PIECES", "UNIT", "UNITS", "NO", "NR" -> "PCS";
             case "KG", "KGS", "KILOGRAM", "KILOGRAMS" -> "KG";
             case "GM", "G", "GRAM", "GRAMS", "GMS" -> "GM";
-            case "MTR", "M", "METERS", "METRE", "METRES", "MT" -> "M";
+            case "KM", "KILOMETER", "KILOMETERS", "KILOMETRE", "KILOMETRES" -> "KM";
+            case "MTR", "M", "METER", "METERS", "METRE", "METRES" -> "M";
             case "MM" -> "MM";
             case "LTR", "L", "LITRE", "LITRES", "LITER", "LITERS" -> "L";
             case "SET", "SETS" -> "SET";
@@ -105,9 +106,20 @@ public final class LineMatcher {
         };
     }
 
+    /** Number of received units per quoted unit. Never infer a pack size. */
+    public static BigDecimal unitRatio(String quoted, String received) {
+        String a = normalizeUnit(quoted), b = normalizeUnit(received);
+        if (a.isEmpty() || b.isEmpty()) return null;
+        if (a.equals(b)) return BigDecimal.ONE;
+        Map<String, Integer> scale = Map.of("KM", 3, "M", 0, "MM", -3);
+        if (scale.containsKey(a) && scale.containsKey(b))
+            return BigDecimal.ONE.scaleByPowerOfTen(scale.get(a) - scale.get(b));
+        if (a.equals("KG") && b.equals("GM")) return new BigDecimal("1000");
+        if (a.equals("GM") && b.equals("KG")) return new BigDecimal("0.001");
+        return null;
+    }
+
     public static boolean sameUnitFamily(String a, String b) {
-        String na = normalizeUnit(a), nb = normalizeUnit(b);
-        if (na.equals(nb)) return true;
-        return (na.equals("KG") && nb.equals("GM")) || (na.equals("GM") && nb.equals("KG")) || (na.equals("M") && nb.equals("MM")) || (na.equals("MM") && nb.equals("M"));
+        return unitRatio(a, b) != null;
     }
 }

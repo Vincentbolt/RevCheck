@@ -99,6 +99,10 @@ public class RecoveryController {
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:recovery:read')")
     public ApiResponse<Map<String, Object>> summary() {
         UUID org = UserPrincipal.current().organizationId();
+        if (benefits.needsCurrencyReview(org)) {
+            return ApiResponse.ok(Map.of("currencyReview", true, "pendingCount",
+                    recoveries.findByOrganizationIdAndStatusIn(org, List.of("PENDING", "PROPOSED", "APPROVED")).size()));
+        }
         return ApiResponse.ok(Map.of("unbilled", recoveries.unbilled(org), "recoveredPaid", recoveries.recoveredPaid(org),
                 "pendingCount", recoveries.findByOrganizationIdAndStatusIn(org, List.of("PENDING", "PROPOSED", "APPROVED")).size()));
     }

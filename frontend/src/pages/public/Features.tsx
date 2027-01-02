@@ -80,7 +80,7 @@ const SECTIONS: Section[] = [
   { id: 'integrations', icon: Webhook, title: 'Integrations',
     lead: 'RevCheck sits beside your ERP. It does not replace it, and it does not need an ERP project to start.',
     points: [
-      'REST API and signed webhook delivery tests. This build publishes test pings only.',
+      'REST API and opt-in signed webhooks for approved changes and missing charges on approved HTTPS hosts.',
       'REST import with field mapping, plus CSV and Excel import.',
       'Connector presets for Odoo, ERPNext, Tally, Zoho, MRPeasy, SAP, NetSuite, Dynamics 365, Outlook and Gmail.',
       'Plainly stated: the presets are provided in the product and have not been certified against every live system. Confirm yours during a pilot.',

@@ -36,3 +36,22 @@
   .sx-example{grid-template-columns:1fr;padding:18px;font-size:14px}
   .sx-example>svg{height:105px}
 }
+
+.sx-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px 4%;font-weight:600;text-align:left;color:var(--fg);border-bottom:1px solid var(--line)}
+.sx-toggle span{font-size:22px;color:var(--acc)}
+.sx-desk{padding:24px 4%;display:grid;gap:18px;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--soft);border-radius:0 0 18px 18px}
+.sx-desk small,.sx-desk a{grid-column:1/-1;color:var(--acc)}
+.sx-desk span{display:block;font-size:14px;color:var(--mut);margin-bottom:6px}
+.sx-proof{padding-block:70px}
+.sx-proof details{border-bottom:1px solid var(--line);padding:20px 0}
+.sx-proof summary{cursor:pointer;font-weight:600;font-size:clamp(17px,2vw,21px)}
+.sx-proof p{color:var(--mut);line-height:1.6;max-width:78ch;margin-top:12px}
+.sx-proof a{text-decoration:underline}
+.sx-proof summary:hover,.sx-toggle:hover{color:var(--acc)}
+@media(prefers-reduced-motion:no-preference){
+ .sx-desk>div,.sx-proof details[open] p{animation:sx-rise .36s ease-out both}
+ .sx-desk>div:nth-of-type(2){animation-delay:.08s}
+ .sx-desk>div:nth-of-type(3){animation-delay:.16s}
+ @keyframes sx-rise{from{opacity:0;transform:translateY(7px)}}
+}
+@media(max-width:680px){.sx-desk{grid-template-columns:1fr}}

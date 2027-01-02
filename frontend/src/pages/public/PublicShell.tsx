@@ -29,7 +29,7 @@ export default function PublicShell() {
             </div>
             <div className="lp-right">
               <Link to="/login">Sign in</Link>
-              <Link to="/register" className="lp-btn">{restricted ? 'Access' : 'Start free'}</Link>
+              <Link to="/register" className="lp-btn">{restricted ? 'Access' : '15-day trial'}</Link>
             </div>
             <button type="button" className="lp-burger" aria-label="Toggle menu" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? <X /> : <Menu />}
@@ -39,7 +39,7 @@ export default function PublicShell() {
             <nav className="lp-mobile">
               {MENU.filter(([, h]) => !restricted || h !== '/contact').map(([l, h]) => <Link key={h} to={h}>{l}</Link>)}
               <Link to="/login">Sign in</Link>
-              <Link to="/register" className="lp-btn">{restricted ? 'Access' : 'Start free'}</Link>
+              <Link to="/register" className="lp-btn">{restricted ? 'Access' : '15-day trial'}</Link>
             </nav>
           )}
         </div>

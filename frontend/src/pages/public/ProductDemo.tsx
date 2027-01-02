@@ -131,18 +131,22 @@ function ChangeInvoicePanel() {
 
 const PANELS = [UploadPanel, ExtractionPanel, ComparisonPanel, ExposurePanel, ChangeInvoicePanel];
 
+import { SectorExplorer, useSectorExample } from '../../components/SectorExplorer';
+
 export default function ProductDemo() {
+  const {query} = useSectorExample();
   const [step, setStep] = useState(0);
   useEffect(() => { document.title = 'Product demo — RevCheck'; }, []);
   const s = STEPS[step];
   const Panel = PANELS[step];
   return (
     <div>
+      {query && <div style={{paddingTop:36}}><SectorExplorer /></div>}
       <section className="lp-wrap" style={{ paddingTop: 72, paddingBottom: 48 }}>
         <Reveal>
           <p className="lp-kicker">Product demo</p>
           <h1 style={{ fontSize: 'clamp(36px,5vw,64px)' }}>Walk one order from purchase order to invoice</h1>
-          <p className="lp-lead">Watch RevCheck compare a sample order for 500 machined flanges with the accepted quotation.</p>
+          <p className="lp-lead">In the recorded precision engineering demo, follow a sample order for 500 machined flanges with the accepted quotation.</p>
         </Reveal>
         <div style={{ maxWidth: 960, margin: '32px auto 0' }}><DemoPlayer /></div>
       </section>
@@ -179,7 +183,7 @@ export default function ProductDemo() {
           </button>
           {step < STEPS.length - 1
             ? <button type="button" className="lp-btn" onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1].tab} <ArrowRight size={16} /></button>
-            : <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Try it on your own orders'} <ArrowRight size={16} /></Link>}
+            : <Link to={'/register'+query} className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Try it on your own orders'} <ArrowRight size={16} /></Link>}
         </div>
       </section>
 
@@ -187,9 +191,9 @@ export default function ProductDemo() {
         <Reveal>
           <div className="lp-wrap">
             <h2>Run it on your own orders</h2>
-            <p style={{ marginTop: 16, fontSize: 19 }}> {import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'This demonstration is restricted to the workspace owner.' : 'Start with a free evaluation of 20 orders, or sign in if you already have an account.'}</p>
+            <p style={{ marginTop: 16, fontSize: 19 }}> {import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'This demonstration is restricted to the workspace owner.' : 'Start with a 15-day free trial of 20 orders, or sign in if you already have an account.'}</p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link to="/register" className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
+              <Link to={'/register'+query} className="lp-btn">{import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start free'} <ArrowRight size={16} /></Link>
               <Link to="/login" className="lp-btn">Sign in</Link>
             </div>
           </div>

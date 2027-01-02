@@ -95,6 +95,13 @@ public final class VerificationEngine {
         }
         for (PurchaseOrderLine pl : in.poLines()) {
             if (matchedPo.contains(pl.getId())) continue;
+            if (in.matches().stream().anyMatch(m -> sameItem(m.right(), pl))) {
+                add(out, rules, "OPERATIONAL", "lineMatch", "RELEASE_REVIEW", "Confirm additional release",
+                        "This item also appears on another order line.", "Confirm allocation", pl.getDescription(), null,
+                        BigDecimal.ZERO, "REQUIRES_CONFIRMATION", "HIGH", "SALES", "SALES_MANAGER",
+                        Map.of("quantity", pl.getQuantity()), "Confirm the cumulative quantity and revision.", null, pl.getId());
+                continue;
+            }
             Product p = pl.getProductId() == null ? null : in.products().get(pl.getProductId());
             add(out, rules, "COMMERCIAL", "extraLine", "EXTRA_UNQUOTED_LINE", "Unquoted line on the purchase order",
                     "Order line '" + pl.getDescription() + "' (" + pl.getQuantity() + " " + pl.getUnit() + " @ " + pl.getUnitPrice() + ") was not part of the quotation.",
@@ -116,6 +123,17 @@ public final class VerificationEngine {
         return out;
     }
 
+    private static boolean sameItem(PurchaseOrderLine a, PurchaseOrderLine b) {
+        if (a.getProductId() != null && a.getProductId().equals(b.getProductId())) return true;
+        if (sameCode(a.getPartNumber(), b.getPartNumber()) || sameCode(a.getCustomerPartNumber(), b.getCustomerPartNumber())) return true;
+        return a.getProductId() == null && b.getProductId() == null && upper(a.getPartNumber()) == null
+                && upper(b.getPartNumber()) == null && sameCode(a.getDescription(), b.getDescription());
+    }
+
+    private static boolean sameCode(String a, String b) {
+        return a != null && !a.isBlank() && b != null && a.trim().equalsIgnoreCase(b.trim());
+    }
+
     private static void compareLine(List<Finding> out, Map<String, BusinessRule> rules, Input in, QuotationLine ql, PurchaseOrderLine pl, BigDecimal matchConf) {
         UUID pid = ql.getProductId() != null ? ql.getProductId() : pl.getProductId();
         Map<String, Object> base = new LinkedHashMap<>();
@@ -125,50 +143,80 @@ public final class VerificationEngine {
         base.put("quotedDescription", ql.getDescription()); base.put("orderDescription", pl.getDescription());
         base.put("source", "quotation v" + in.quotation().getVersion() + " line " + (ql.getSortOrder() + 1) + " ↔ purchase order line " + (pl.getSortOrder() + 1));
 
-        // Price
-        if (ql.getUnitPrice() != null && pl.getUnitPrice() != null && ql.getUnitPrice().compareTo(pl.getUnitPrice()) != 0) {
-            BigDecimal variance = FinancialCalculator.variancePct(ql.getUnitPrice(), pl.getUnitPrice());
-            BusinessRule r = rules.get("PRICE_VARIANCE");
-            BigDecimal tol = r != null && r.getTolerancePct() != null ? r.getTolerancePct() : new BigDecimal("0.5");
-            if (variance != null && variance.abs().compareTo(tol) > 0) {
-                BigDecimal exposure = FinancialCalculator.priceExposure(pl.getQuantity(), ql.getUnitPrice(), pl.getUnitPrice());
-                boolean under = pl.getUnitPrice().compareTo(ql.getUnitPrice()) < 0;
-                add(out, rules, "COMMERCIAL", "unitPrice", "PRICE_VARIANCE", under ? "Purchase order price is lower than quoted" : "Purchase order price is higher than quoted",
-                        "Quoted unit price " + ql.getUnitPrice() + " vs purchase order unit price " + pl.getUnitPrice() + " (" + variance + "%).", ql.getUnitPrice().toPlainString(), pl.getUnitPrice().toPlainString(),
-                        pl.getUnitPrice().subtract(ql.getUnitPrice()), under ? exposure : BigDecimal.ZERO.setScale(2), "CALCULATED", "CRITICAL", "SALES", "SALES_MANAGER",
-                        copy(base, "variancePct", variance, "exposure", exposure), under ? "Do not accept the lower price. Request a corrected purchase order or approve the price reduction with sales-management sign-off."
-                                : "Confirm the higher price is intended; it increases revenue but may indicate a misunderstanding.", ql.getId(), pl.getId());
+        BigDecimal ratio = LineMatcher.unitRatio(ql.getUnit(), pl.getUnit());
+        boolean split = in.poLines().stream().anyMatch(other -> other != pl && sameItem(other, pl));
+        boolean comparable = ratio != null && !split && matchConf.compareTo(new BigDecimal("0.70")) >= 0
+                && ql.getUnitPrice() != null && pl.getUnitPrice() != null
+                && ql.getQuantity() != null && pl.getQuantity() != null;
+        if (ratio == null) {
+            add(out, rules, "OPERATIONAL", "unit", "UNIT_MISMATCH", "Confirm the pricing unit",
+                    "Quantities and rates cannot be compared until the unit or pack size is confirmed.",
+                    nz(ql.getUnit()), nz(pl.getUnit()), null, BigDecimal.ZERO, "REQUIRES_CONFIRMATION", "HIGH",
+                    "SALES", "SALES_MANAGER", base, "Confirm both units and enter the order on a common price basis.", ql.getId(), pl.getId());
+        }
+        if (split) {
+            add(out, rules, "OPERATIONAL", "lineMatch", "RELEASE_REVIEW", "Repeated item needs release review",
+                    "Confirm the split, revision and cumulative quantity before calculating a shortfall.",
+                    str(ql.getQuantity()), str(pl.getQuantity()), null, BigDecimal.ZERO, "REQUIRES_CONFIRMATION",
+                    "HIGH", "SALES", "SALES_MANAGER", base, "Match each release against its authorised quantity.", ql.getId(), pl.getId());
+        }
+        if (comparable) {
+            BigDecimal rate = ql.getUnitPrice().divide(ratio);
+            BigDecimal qty = ql.getQuantity().multiply(ratio);
+            base.put("quotedUnit", ql.getUnit());
+            base.put("orderUnit", pl.getUnit());
+            base.put("unitsPerQuotedUnit", ratio);
+            // Price
+            if (rate.compareTo(pl.getUnitPrice()) != 0) {
+                BigDecimal variance = FinancialCalculator.variancePct(rate, pl.getUnitPrice());
+                BusinessRule r = rules.get("PRICE_VARIANCE");
+                BigDecimal tol = r != null && r.getTolerancePct() != null ? r.getTolerancePct() : new BigDecimal("0.5");
+                BigDecimal limit = r == null ? null : r.getThresholdValue();
+                BigDecimal delta = pl.getUnitPrice().subtract(rate).abs().multiply(pl.getQuantity());
+                if (variance == null || variance.abs().compareTo(tol) > 0 ||
+                        (limit != null && limit.signum() > 0 && delta.compareTo(limit) >= 0)) {
+                    BigDecimal exposure = FinancialCalculator.priceExposure(pl.getQuantity(), rate, pl.getUnitPrice());
+                    boolean under = pl.getUnitPrice().compareTo(rate) < 0;
+                    add(out, rules, "COMMERCIAL", "unitPrice", "PRICE_VARIANCE", under ? "Purchase order price is lower than quoted" : "Purchase order price is higher than quoted",
+                            "Quoted unit price " + rate + " vs purchase order unit price " + pl.getUnitPrice() + " (" + (variance == null ? "zero baseline" : variance + "%") + ").", rate.toPlainString(), pl.getUnitPrice().toPlainString(),
+                            pl.getUnitPrice().subtract(rate), under ? exposure : BigDecimal.ZERO.setScale(2), variance == null ? "REQUIRES_CONFIRMATION" : "CALCULATED", "CRITICAL", "SALES", "SALES_MANAGER",
+                            copy(base, "variancePct", variance, "exposure", exposure), under ? "Do not accept the lower price. Request a corrected purchase order or approve the price reduction with sales-management sign-off."
+                                    : "Confirm the higher price is intended; it increases revenue but may indicate a misunderstanding.", ql.getId(), pl.getId());
+                }
+            }
+            // Quantity
+            if (qty != null && pl.getQuantity() != null && qty.compareTo(pl.getQuantity()) != 0) {
+                BigDecimal diff = pl.getQuantity().subtract(qty);
+                BigDecimal revenue = FinancialCalculator.money(diff.multiply(rate));
+                String title = diff.signum() < 0 ? "Order quantity lower than quoted" : "Order quantity higher than quoted";
+                String impactType = diff.signum() < 0 ? "CALCULATED" : "ESTIMATED";
+                add(out, rules, "COMMERCIAL", "quantity", "QUANTITY_MISMATCH", title,
+                        "Quoted quantity " + qty + " " + pl.getUnit() + " vs ordered " + pl.getQuantity() + " " + pl.getUnit() + ".", qty.toPlainString(), pl.getQuantity().toPlainString(), diff,
+                        diff.signum() < 0 ? revenue.negate() : BigDecimal.ZERO, impactType, diff.signum() < 0 ? "HIGH" : "MEDIUM", "SALES", "SALES_MANAGER",
+                        copy(base, "quantityDifference", diff, "revenueDifference", revenue), diff.signum() < 0 ? "Confirm whether this is a partial release of the quotation and that pricing still applies at the lower quantity." : "Confirm capacity and material availability for the additional quantity; check quantity-break pricing.", ql.getId(), pl.getId());
             }
         }
-        // Quantity
-        if (ql.getQuantity() != null && pl.getQuantity() != null && ql.getQuantity().compareTo(pl.getQuantity()) != 0) {
-            BigDecimal diff = pl.getQuantity().subtract(ql.getQuantity());
-            BigDecimal revenue = FinancialCalculator.money(diff.multiply(ql.getUnitPrice()));
-            String title = diff.signum() < 0 ? "Order quantity lower than quoted" : "Order quantity higher than quoted";
-            String impactType = diff.signum() < 0 ? "CALCULATED" : "ESTIMATED";
-            add(out, rules, "COMMERCIAL", "quantity", "QUANTITY_MISMATCH", title,
-                    "Quoted quantity " + ql.getQuantity() + " " + ql.getUnit() + " vs ordered " + pl.getQuantity() + " " + pl.getUnit() + ".", ql.getQuantity().toPlainString(), pl.getQuantity().toPlainString(), diff,
-                    diff.signum() < 0 ? revenue.negate() : BigDecimal.ZERO, impactType, diff.signum() < 0 ? "HIGH" : "MEDIUM", "SALES", "SALES_MANAGER",
-                    copy(base, "quantityDifference", diff, "revenueDifference", revenue), diff.signum() < 0 ? "Confirm whether this is a partial release of the quotation and that pricing still applies at the lower quantity." : "Confirm capacity and material availability for the additional quantity; check quantity-break pricing.", ql.getId(), pl.getId());
-        }
-        // Unit
-        if (ql.getUnit() != null && pl.getUnit() != null && !LineMatcher.normalizeUnit(ql.getUnit()).equals(LineMatcher.normalizeUnit(pl.getUnit()))) {
-            boolean convertible = LineMatcher.sameUnitFamily(ql.getUnit(), pl.getUnit());
-            add(out, rules, "OPERATIONAL", "unit", "UNIT_MISMATCH", "Unit of measure differs",
-                    "Quoted in " + ql.getUnit() + " but ordered in " + pl.getUnit() + (convertible ? " (different scale of the same unit)." : "."), ql.getUnit(), pl.getUnit(), null, BigDecimal.ZERO,
-                    "REQUIRES_CONFIRMATION", "MEDIUM", "SALES", "SALES_MANAGER", copy(base), "Confirm the unit of measure; a scale difference changes the quantity by orders of magnitude.", ql.getId(), pl.getId());
-        }
         // Line discount
-        if (FinancialCalculator.nz(pl.getDiscountPct()).compareTo(FinancialCalculator.nz(ql.getDiscountPct())) > 0) {
+        if (comparable && FinancialCalculator.nz(pl.getDiscountPct()).compareTo(FinancialCalculator.nz(ql.getDiscountPct())) > 0) {
             add(out, rules, "COMMERCIAL", "lineDiscount", "UNAUTHORIZED_LINE_DISCOUNT", "Line discount higher than quoted",
-                    "Purchase order applies " + pl.getDiscountPct() + "% discount on this line while the quotation allowed " + ql.getDiscountPct() + "%.", ql.getDiscountPct().toPlainString() + "%", pl.getDiscountPct().toPlainString() + "%",
-                    pl.getDiscountPct().subtract(ql.getDiscountPct()), FinancialCalculator.money(pl.getLineTotal().multiply(pl.getDiscountPct().subtract(ql.getDiscountPct()).divide(FinancialCalculator.HUNDRED, java.math.MathContext.DECIMAL128))), "CALCULATED", "HIGH", "SALES", "SALES_MANAGER",
+                    "Purchase order applies " + pl.getDiscountPct() + "% discount on this line while the quotation allowed " + ql.getDiscountPct() + "%.", FinancialCalculator.nz(ql.getDiscountPct()).toPlainString() + "%", pl.getDiscountPct().toPlainString() + "%",
+                    pl.getDiscountPct().subtract(FinancialCalculator.nz(ql.getDiscountPct())), FinancialCalculator.money(pl.getLineTotal().multiply(pl.getDiscountPct().subtract(FinancialCalculator.nz(ql.getDiscountPct())).divide(FinancialCalculator.HUNDRED, java.math.MathContext.DECIMAL128))), "CALCULATED", "HIGH", "SALES", "SALES_MANAGER",
                     copy(base), "Reject the extra discount or obtain approval.", ql.getId(), pl.getId());
         }
         // Material grade
+        String[][] specs = {{"materialGrade", ql.getMaterialGrade(), pl.getMaterialGrade()},
+                {"drawingRevision", ql.getDrawingRevision(), pl.getDrawingRevision()},
+                {"finish", ql.getFinish(), pl.getFinish()}, {"tolerances", ql.getTolerances(), pl.getTolerances()}};
+        for (String[] spec : specs) {
+            if (spec[1] != null && !spec[1].isBlank() && (spec[2] == null || spec[2].isBlank()))
+                add(out, rules, "TECHNICAL", spec[0], "SPEC_OMITTED", "Quoted specification omitted",
+                        "The order leaves out a specification from the accepted quote.", spec[1], "Not supplied", null,
+                        BigDecimal.ZERO, "REQUIRES_CONFIRMATION", "HIGH", "QUALITY", "QUALITY_ENGINEER", copy(base),
+                        "Confirm in writing whether the quoted specification still applies.", ql.getId(), pl.getId());
+        }
         String qm = upper(ql.getMaterialGrade()), pm = upper(pl.getMaterialGrade());
         if (pm != null && qm != null && !qm.equals(pm)) {
-            BigDecimal costDelta = materialCostDelta(in, ql, pl);
+            BigDecimal costDelta = comparable && ratio.compareTo(BigDecimal.ONE) == 0 ? materialCostDelta(in, ql, pl) : null;
             boolean calculated = costDelta != null;
             add(out, rules, "TECHNICAL", "materialGrade", "MATERIAL_CHANGE", "Material specification changed",
                     "Quoted material " + qm + " but the purchase order specifies " + pm + "." + (calculated ? " Estimated cost impact " + costDelta.abs() + " " + poCurrency(in) + "." : " Cost impact needs estimation."),

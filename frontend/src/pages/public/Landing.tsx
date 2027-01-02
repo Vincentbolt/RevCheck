@@ -1,5 +1,5 @@
 import { professional } from '../../lib/plans';
-import { SectorExplorer } from '../../components/SectorExplorer';
+import { SectorExplorer, useSectorExample } from '../../components/SectorExplorer';
 import { OrderStory, ProductVideo } from '../../components/HomeShowcase';
 import { OrderMotif } from '../../components/OrderMotif';
 import { useEffect, useState } from 'react';
@@ -41,6 +41,7 @@ function Headline() {
 
 
 export default function Landing() {
+  const {query} = useSectorExample();
   const restricted = import.meta.env.VITE_PRIVATE_DEMO === 'true';
   useEffect(() => { document.title = 'RevCheck — Order verification for manufacturers'; }, []);
   return (
@@ -53,8 +54,8 @@ export default function Landing() {
           <Link to="/pricing" className="lp-mut">Professional · ₹{professional.inr.toLocaleString('en-IN')}/month · {professional.seats} users →</Link>
           <div className="rc-actions">
             {restricted ? <a href="#change-review" className="lp-btn">Try AI review <ArrowRight size={16}/></a>
-              : <Link to="/register" className="lp-btn">Start for free <ArrowRight size={16}/></Link>}
-            <Link to="/demo" className="lp-btn lp-ghost">View demo <ClipboardList size={16}/></Link>
+              : <Link to={'/register'+query} className="lp-btn">Start 15-day free trial <ArrowRight size={16}/></Link>}
+            <Link to={'/demo'+query} className="lp-btn lp-ghost">View demo <ClipboardList size={16}/></Link>
             {!restricted && <Link to="/contact">Talk to sales</Link>}
           </div>
         </div>
@@ -108,13 +109,32 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="lp-wrap sx-proof" aria-label="Product comparison">
+        <Reveal>
+          <p className="lp-kicker">How RevCheck fits</p>
+          <h2>Follow the change beyond the PO.</h2>
+          <div className="lp-cells" style={{ '--n': 3 } as React.CSSProperties}>
+            <div><h3>Before</h3><p>Search email for the accepted price, confirm a revision by phone and remind accounts to bill it.</p></div>
+            <div><h3>With RevCheck</h3><p>Compare the accepted quote, route exceptions, record the customer decision and check approved charges against the invoice.</p></div>
+            <div><h3>Alongside accounting</h3><p>Keep your ledger. Import a mapped Tally invoice CSV and review any missed approved extras on Professional.</p></div>
+          </div>
+          <details><summary>How does this compare with other tools?</summary>
+            <p><a href="https://help.tallysolutions.com/sales-order-outstandings/">TallyPrime</a> tracks outstanding orders. <a href="https://www.usebourne.com/solutions/manufacturing/purchase-order-review/">Bourne</a> compares incoming orders with accepted offers. In RevCheck, follow a costed change through approval, invoicing and recorded payment. Compare all three on one real order before choosing.</p>
+          </details>
+          <details><summary>How can we test the value?</summary><p>Time your normal review and repeat it here, including corrections. Ask finance to confirm any additional charge collected. A flagged difference alone is not a saving.</p></details>
+          <details><summary>What can I try for free?</summary><p>The 15-day trial includes two users and 20 orders total. Upload documents, check extracted fields and compare a customer PO with the accepted quote. No card required. Approval workflows start on Starter. Invoice reconciliation starts on Professional.</p>
+            {restricted && <p>This private demo does not accept public registrations.</p>}
+          </details>
+          <details><summary>Who controls commercial decisions?</summary><p>Your team reviews uncertain fields and decides how to handle each exception. Changes, approvals and corrections leave a history for review.</p></details>
+        </Reveal>
+      </section>
       <section className="lp-cta" id="contact">
         <OrderMotif orbit />
         <Reveal>
           <div className="lp-wrap">
             <h2>Check your first order</h2>
             <p style={{ marginTop: 16, fontSize: 19 }}>Start with a quote and a customer PO.</p>
-            <Link to={restricted ? '/demo' : '/register'} className="lp-btn">{restricted ? 'Explore the demo' : 'Get started for free'} <ArrowRight size={16} /></Link>
+            <Link to={(restricted ? '/demo' : '/register') + query} className="lp-btn">{restricted ? 'Explore the demo' : 'Start 15-day free trial'} <ArrowRight size={16} /></Link>
           </div>
         </Reveal>
       </section>

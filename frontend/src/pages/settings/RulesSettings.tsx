@@ -176,7 +176,7 @@ function RuleTable({ rows, writable, onEdit, onToggle, toggling }: {
       ),
     },
     { key: 'operator', header: 'Field · operator', render: (r) => <span className="font-mono text-[12px] text-slate-300">{r.fieldName ?? '—'} {OPERATOR_SYMBOL[r.operator ?? ''] ?? ''} <span className="text-slate-500">{r.operator ?? ''}</span></span> },
-    { key: 'limits', header: 'Limits', render: (r) => <span className="tabular text-slate-300">{r.tolerancePct != null ? `tolerance ${r.tolerancePct}%` : r.thresholdValue != null ? `threshold ${r.thresholdValue}` : <span className="text-slate-600">—</span>}</span> },
+    { key: 'limits', header: 'Limits', render: (r) => <span className="tabular text-slate-300">{r.tolerancePct != null ? `tolerance ${r.tolerancePct}%${Number(r.thresholdValue)>0 ? ' or '+r.thresholdValue : ''}` : r.thresholdValue != null ? `threshold ${r.thresholdValue}` : <span className="text-slate-600">—</span>}</span> },
     { key: 'severity', header: 'Severity', render: (r) => <SeverityBadge severity={r.severity} /> },
     { key: 'approverRole', header: 'Approver', render: (r) => <span className="text-slate-300">{titleCaseRole(r.approverRole)}</span> },
     { key: 'departmentCode', header: 'Department', render: (r) => <span className="font-mono text-[12px] text-slate-400">{r.departmentCode ?? '—'}</span> },
@@ -212,6 +212,7 @@ function RuleDrawer({ rule, departmentCodes, onClose }: { rule: BusinessRule; de
     e.preventDefault();
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Name is required.';
+    if (rule.code === 'PRICE_VARIANCE' && (Number(form.thresholdValue) < 0 || Number(form.tolerancePct) < 0)) errs.thresholdValue = 'Use non-negative limits.';
     if (form.thresholdValue !== '' && Number.isNaN(Number(form.thresholdValue))) errs.thresholdValue = 'Enter a number.';
     if (form.tolerancePct !== '' && (Number.isNaN(Number(form.tolerancePct)) || Number(form.tolerancePct) < 0)) errs.tolerancePct = 'Enter a positive number.';
     setErrors(errs);
@@ -240,7 +241,7 @@ function RuleDrawer({ rule, departmentCodes, onClose }: { rule: BusinessRule; de
           <Field label="Approver role"><Select value={form.approverRole} onChange={set('approverRole')}><option value="">None</option>{APPROVER_ROLES.map((r) => <option key={r} value={r}>{r === 'OWNER' ? 'Owner' : titleCaseRole(r)}</option>)}</Select></Field>
           <Field label="Department code" hint="Routes findings to a team. Codes match your departments."><Input value={form.departmentCode} onChange={set('departmentCode')} list="rule-department-codes" placeholder="SALES" /><datalist id="rule-department-codes">{departmentCodes.map((c) => <option key={c} value={c} />)}</datalist></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Threshold" error={errors.thresholdValue} hint="Blank keeps current."><Input type="number" step="any" value={form.thresholdValue} onChange={set('thresholdValue')} /></Field>
+            <Field label={rule.code === 'PRICE_VARIANCE' ? 'Line amount alert' : 'Threshold'} error={errors.thresholdValue} hint={rule.code === 'PRICE_VARIANCE' ? 'Flag this amount or more in the order currency, even within tolerance. Enter 0 to disable.' : 'Blank keeps current.'}><Input type="number" step="any" value={form.thresholdValue} onChange={set('thresholdValue')} /></Field>
             <Field label="Tolerance %" error={errors.tolerancePct} hint="Blank keeps current."><Input type="number" step="any" min={0} value={form.tolerancePct} onChange={set('tolerancePct')} /></Field>
           </div>
         </div>

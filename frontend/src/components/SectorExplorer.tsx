@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Box, CircuitBoard, Cog, Crosshair, Shirt } from 'lucide-react';
 import { profiles } from '../lib/industries';
 import './SectorExplorer.css';
@@ -42,8 +42,31 @@ function Product({ index }: { index: number }) {
   </svg>;
 }
 
+export function useSectorExample() {
+  const [params, setParams] = useSearchParams();
+  const keys = Object.keys(profiles);
+  const index = Math.max(0, keys.indexOf(params.get('sector') ?? ''));
+  const query = params.has('sector') ? '?sector=' + keys[index] : '';
+  return { index, query, select: (i: number) => {
+    const next = new URLSearchParams(params);
+    next.set('sector', keys[i]);
+    setParams(next, { replace: true, preventScrollReset: true });
+  }};
+}
+
+const handoffs = [
+  ['Quality', 'Confirm the bore tolerance', 'Cost inspection time', 'Check the inspection charge'],
+  ['Sales', 'Confirm the part revision', 'Request the agreed rate', 'Check the corrected unit price'],
+  ['Engineering', 'Verify the conductor grade', 'Price the substitution', 'Check the approved variation'],
+  ['Prepress', 'Confirm the proof version', 'Agree the new plate fee', 'Check the one-time charge'],
+  ['Merchandising', 'Review the tech pack', 'Reprice fabric consumption', 'Check the revised style rate'],
+];
+
 export function SectorExplorer() {
-  const [index, select] = useState(0);
+  const walkthrough = useLocation().pathname === '/demo';
+  const {index, select} = useSectorExample();
+  const [expanded, expand] = useState(false);
+  const [owner, ...tasks] = handoffs[index];
   const sample = samples[index];
   return <section className="lp-wrap sx" id="sectors" aria-label="Industry examples">
     <div className="sx-options" role="group" aria-label="Choose an industry example">
@@ -63,6 +86,16 @@ export function SectorExplorer() {
         <div><small>What to review</small><p>{sample.action}</p>
           <Link to="/industries">Explore all industries <ArrowRight size={15}/></Link>
         </div>
+      </div>
+    </div>
+    <button type="button" className="sx-toggle" aria-expanded={expanded} aria-controls="sx-desk" onClick={()=>expand(!expanded)}>
+      {expanded ? 'Hide' : 'Preview'} the {sample.profile.name.toLowerCase()} review queue <span aria-hidden="true">{expanded ? '−' : '+'}</span>
+    </button>
+    <div id="sx-desk" hidden={!expanded}>
+      <div className="sx-desk" key={index} aria-live="polite">
+        <small>Illustrative workflow · {sample.item}</small>
+        {tasks.map((task,i)=><div key={task}><span>0{i+1} · {[owner,'Commercial','Finance'][i]}</span><strong>{task}</strong></div>)}
+        <Link to={(walkthrough ? '/register' : '/demo')+'?sector='+Object.keys(profiles)[index]}>{walkthrough ? (import.meta.env.VITE_PRIVATE_DEMO === 'true' ? 'Access options' : 'Start 15-day free trial') : 'Explore this order'} →</Link>
       </div>
     </div>
   </section>;

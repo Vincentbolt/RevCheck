@@ -15,9 +15,10 @@ import { Badge, Button, PageHeader, SectionCard, StatCard, SkeletonCards, ErrorS
 import { BarList, COLORS, CATEGORY_COLOR, SEVERITY_COLOR, chartTooltip, axisTick, shortMonth } from '../components/ChartKit';
 import { fmtCompact, fmtMoney, fmtNum, fmtPct, humanize, severityDot } from '../lib/format';
 
-interface Roi { verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
+interface Roi { currencyReview?: boolean; verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
 interface Kpis {
   ordersAnalysed: number; totalOrderValue: number; ordersAwaitingVerification: number; ordersApproved: number; ordersWithCritical: number; financialExposure: number;
+  byCurrency?: Array<{currency:string;amount:number;exposure:number}>;
   pendingCommercialChanges: number; unbilledAdditionalWork: number | null; unbilledByCurrency: Array<{currency: string; amount: number; cost: number; contribution: number}>; verifiedRevenueRecovered: number; verifiedProfitProtected: number; averageOrderMarginPct: number;
   averageVerificationMinutes: number; pendingApprovals: number; aiSuccessRatePct: number; extractionOutcomes: {succeeded: number; finished: number}; subscriptionRoi: Roi;
 }
@@ -45,7 +46,7 @@ export default function Dashboard() {
   const usage = usePlanUsage();
   const sector = profileFor(user?.organization?.industry);
   const currency = user?.organization?.currency ?? 'INR';
-  const q = useQuery({ queryKey: ['dashboard'], staleTime: 0, queryFn: () => api.get<DashboardData>('/dashboard') });
+  const q = useQuery({ queryKey: ['dashboard', user?.organizationId], staleTime: 0, queryFn: () => api.get<DashboardData>('/dashboard') });
   const d = q.data?.data;
   const k = d?.kpis;
 
@@ -84,6 +85,11 @@ export default function Dashboard() {
         )}
       />
 
+      {k?.byCurrency?.some(row => row.currency !== currency) && <section className="card mb-4 p-4" aria-label="Currency breakdown">
+        <h2 className="font-semibold">Order totals by currency</h2>
+        <p className="text-sm">Money charts and headline order amounts use {currency} only. Counts include all currencies.</p>
+        {k.byCurrency.map(row => <p key={row.currency} className="mt-2 text-sm">{row.currency} · Orders {fmtMoney(row.amount, row.currency)} · Exposure {fmtMoney(row.exposure, row.currency)}</p>)}
+      </section>}
       <section className="card mb-5 p-4 sm:p-5" aria-label="Order workflow">
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
         <div>
@@ -91,7 +97,7 @@ export default function Dashboard() {
           <p className="text-slate-400">{sector.check}</p>
           {usage?.plan && can(user?.permissions, 'subscription:read') && (
             <Link className="mt-1 inline-block text-xs text-slate-400 hover:underline" to="/settings/subscription">
-              {humanize(usage.plan)} · {usage.ordersUsed}{usage.ordersIncluded ? ' / ' + usage.ordersIncluded : ''} orders {usage.period === 'TOTAL' ? 'in evaluation' : 'this month'} · Manage plan
+              {humanize(usage.plan)} · {usage.ordersUsed}{usage.ordersIncluded ? ' / ' + usage.ordersIncluded : ''} orders {usage.period === 'TOTAL' ? 'in evaluation' : 'this month'}{usage.trialDaysLeft != null && (usage.trialDaysLeft ? ' · Trial ends ' + new Date(usage.trialEndsAt!).toLocaleDateString() + ' · ' + usage.trialDaysLeft + ' days left' : ' · Trial ended')} · Manage plan
             </Link>
           )}
         </div>
@@ -147,7 +153,7 @@ export default function Dashboard() {
             <StatCard label="Approved awaiting billing"
               value={k!.unbilledByCurrency.length > 1 ? 'Multiple currencies' : fmtMoney(k!.unbilledAdditionalWork ?? 0, k!.unbilledByCurrency[0]?.currency ?? currency)}
               sub={k!.unbilledByCurrency.length === 1 ? k!.unbilledByCurrency.map(r => 'Cost ' + fmtMoney(r.cost, r.currency) + ' · Contribution ' + fmtMoney(r.contribution, r.currency)).join('') : k!.unbilledByCurrency.length ? 'See More analysis by currency' : 'No unbilled approved charges'} tone="warning" icon={<Receipt className="h-4 w-4" />} onClick={destination('/recovery', 'recovery:read')} />
-            <StatCard label="Verified revenue recovered" value={fmtMoney(k!.verifiedRevenueRecovered, currency)} sub={`${fmtNum(k!.subscriptionRoi.hoursSaved)} hours saved`} tone="success" icon={<Wallet className="h-4 w-4" />} onClick={destination('/recovery?tab=roi', 'recovery:read')} />
+            <StatCard label="Verified revenue recovered" value={k!.subscriptionRoi.currencyReview ? "Review currencies" : fmtMoney(k!.verifiedRevenueRecovered, currency)} sub={`${fmtNum(k!.subscriptionRoi.hoursSaved)} hours saved`} tone="success" icon={<Wallet className="h-4 w-4" />} onClick={destination('/recovery?tab=roi', 'recovery:read')} />
           </div>
 
           {!firstOrder && <>
@@ -207,7 +213,7 @@ export default function Dashboard() {
             {expanded && <>
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard label="Average order margin" value={fmtPct(k!.averageOrderMarginPct)} sub={`${k!.ordersWithCritical} orders with critical findings`} tone={k!.ordersWithCritical > 0 ? 'warning' : 'default'} icon={<Wallet className="h-4 w-4" />} onClick={destination('/risk', 'orders:read')} />
-            <StatCard label="Verified profit protected" value={fmtMoney(k!.verifiedProfitProtected, currency)} sub="Finance-verified · never auto-counted" tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={destination('/recovery?tab=roi', 'recovery:read')} />
+            <StatCard label="Verified profit protected" value={k!.subscriptionRoi.currencyReview ? "Review currencies" : fmtMoney(k!.verifiedProfitProtected, currency)} sub="Finance-verified · never auto-counted" tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={destination('/recovery?tab=roi', 'recovery:read')} />
             <StatCard label="Approvals pending" value={fmtNum(k!.pendingApprovals)} sub={`${k!.pendingCommercialChanges} commercial changes open`} icon={<CheckSquare className="h-4 w-4" />} onClick={destination('/approvals', 'approvals:read')} />
             <StatCard label="Extraction jobs succeeded" value={k!.extractionOutcomes.succeeded + ' / ' + k!.extractionOutcomes.finished} sub="Finished jobs only · Accuracy requires field review" tone="info" icon={<Bot className="h-4 w-4" />} onClick={destination('/documents', 'documents:read')} />
             </div>
@@ -303,8 +309,8 @@ export default function Dashboard() {
             <SectionCard title="Most frequently changed specifications" subtitle="Fields customers change most often on their orders" flush>
               <BarList items={d.frequentSpecChanges.slice(0, 6).map((f) => ({ key: f.field_name, label: f.field_name.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), value: f.count, tone: COLORS.sky }))} format={(v) => `${fmtNum(v)}×`} to={(k) => `/discrepancies?field=${encodeURIComponent(k)}`} />
             </SectionCard>
-            <SectionCard title="Verified return on RevCheck" subtitle="Only finance-verified benefits are counted">
-              <div className="flex min-h-[180px] flex-wrap justify-center items-center gap-5">
+            <SectionCard title="Verified return on RevCheck" subtitle="Only reviewed benefits are counted">
+              {k!.subscriptionRoi.currencyReview ? <p>{k!.subscriptionRoi.note}</p> : <div className="flex min-h-[180px] flex-wrap justify-center items-center gap-5">
                 <div className="relative h-[150px] w-[150px] shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
@@ -326,7 +332,7 @@ export default function Dashboard() {
                   <p className="pt-1 text-[11.5px] leading-relaxed text-slate-500">{k!.subscriptionRoi.pendingVerification > 0 ? `${k!.subscriptionRoi.pendingVerification} benefit record(s) awaiting finance verification.` : k!.subscriptionRoi.note}</p>
                   {access('/recovery', 'recovery:read') && <Link to="/recovery?tab=roi"  className="inline-flex items-center gap-1 text-[12px] font-medium text-brand-300 hover:text-brand-200">Verify benefits <ArrowRight className="h-3 w-3" /></Link>}
                 </div>
-              </div>
+              </div>}
             </SectionCard>
           </div>
 

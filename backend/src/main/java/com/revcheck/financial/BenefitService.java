@@ -28,6 +28,16 @@ import java.util.UUID;
 public class BenefitService {
     private final BenefitRecordRepository records;
     private final BillingRecordRepository billing;
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    public boolean needsCurrencyReview(UUID org) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (select 1 from organizations o where o.id=? and (
+                    exists (select 1 from purchase_orders p where p.organization_id=o.id and p.currency<>o.currency)
+                    or exists (select 1 from billing_records b where b.organization_id=o.id and b.status='PAID' and b.currency<>o.currency)
+                    or exists (select 1 from revenue_recoveries r where r.organization_id=o.id and r.currency<>o.currency)))
+                """, Boolean.class, org));
+    }
 
     @Transactional
     public BenefitRecord propose(UUID org, String type, BigDecimal amount, BigDecimal hours, String sourceType, UUID sourceId, String description) {
@@ -73,6 +83,14 @@ public class BenefitService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> roi(UUID org) {
+        // Older benefit records have no currency metadata. Fail closed instead of adding unlike amounts.
+        if (needsCurrencyReview(org)) {
+            Map<String, Object> unavailable = new LinkedHashMap<>();
+            unavailable.put("currencyReview", true);
+            unavailable.put("note", "ROI withheld because orders, recoveries or billing use a different currency. Review each currency separately.");
+            unavailable.put("hoursSaved", records.verifiedHours(org));
+            return unavailable;
+        }
         BigDecimal revenue = nz(records.verifiedByType(org, "REVENUE_RECOVERED"));
         BigDecimal profit = nz(records.verifiedByType(org, "PROFIT_PROTECTED"));
         BigDecimal avoided = nz(records.verifiedByType(org, "COST_AVOIDED"));
@@ -85,7 +103,7 @@ public class BenefitService {
         m.put("verifiedRevenueRecovered", revenue); m.put("verifiedProfitProtected", profit); m.put("avoidedExpenditure", avoided);
         m.put("hoursSaved", hours); m.put("subscriptionSpend", subscriptionSpend); m.put("grossBenefit", gross); m.put("netBenefit", net); m.put("roiPct", roi);
         m.put("pendingVerification", records.findByOrganizationIdAndStatus(org, "PENDING_VERIFICATION").size());
-        m.put("note", "Only benefits verified by a finance manager are included. Detected discrepancies are never counted as savings automatically.");
+        m.put("note", "Only benefits verified by finance or an authorised administrator are included. Detected discrepancies are never counted as savings automatically.");
         return m;
     }
 

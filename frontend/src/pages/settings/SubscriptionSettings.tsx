@@ -110,7 +110,7 @@ export default function SubscriptionSettings() {
                     <span className="text-[24px] font-semibold tracking-[-0.02em] text-slate-50">{custom ? 'Custom' : fmtMoney(price(p), currency)}</span>
                     {!custom && <span className="text-[12px] text-slate-500">/ month</span>}
                   </p>
-                  <p className="mt-1 text-[12.5px] text-slate-400">{p.code === "FREE" ? "20 orders total · 30 days" : p.monthlyOrders > 0 ? `${fmtNum(p.monthlyOrders)} orders per month` : enterprise ? 'Unlimited orders' : `${fmtNum(p.monthlyOrders)} evaluation orders in total`}</p>
+                  <p className="mt-1 text-[12.5px] text-slate-400">{p.code === "FREE" ? "20 orders total · 15 days" : p.monthlyOrders > 0 ? `${fmtNum(p.monthlyOrders)} orders per month` : enterprise ? 'Unlimited orders' : `${fmtNum(p.monthlyOrders)} evaluation orders in total`}</p>
                   <p className="mt-1 text-xs">{p.maxUsers || 'Custom'} users{!custom && p.code !== 'FREE' && ' · ' + fmtMoney(cyclePrice(price(p), true), currency) + ' annually'}</p>
                   <ul className="mt-4 flex-1 space-y-2 border-t border-white/[0.06] pt-4">
                     {p.features.map((f) => (

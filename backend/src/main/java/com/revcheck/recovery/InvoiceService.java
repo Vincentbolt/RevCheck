@@ -29,6 +29,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class InvoiceService {
+    private final com.revcheck.integrations.WebhookDispatcher webhook;
     private final InvoiceRepository invoices;
     private final InvoiceItemRepository items;
     private final PaymentRepository payments;
@@ -190,6 +191,7 @@ public class InvoiceService {
         r.setCurrency(cr.getCurrency());
         r.setStatus("PENDING");
         recoveries.save(r);
+        webhook.publish(cr.getOrganizationId(), "CHARGE_MISSING", cr.getPurchaseOrderId(), cr.getId());
     }
 
     private void linkChange(UUID changeRequestId, Invoice inv) {

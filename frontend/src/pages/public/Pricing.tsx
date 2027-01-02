@@ -76,7 +76,7 @@ export default function Pricing() {
         <Reveal>
           <p className="lp-kicker">Pricing</p>
           <h1 style={{ fontSize: 'clamp(36px,5vw,64px)' }}>Published plans, priced by order volume</h1>
-          <p className="lp-lead">Start with a 30-day evaluation of 20 orders. Move to a paid plan when your order volume or your needs — change management, invoice reconciliation, integrations — grow into it.</p>
+          <p className="lp-lead">Start with a 15-day free trial of 20 orders. Move to a paid plan when your order volume or your needs — change management, invoice reconciliation, integrations — grow into it.</p>
           <div className="lp-toggle">
             <div>
               <span id="billing-label">Billing</span>

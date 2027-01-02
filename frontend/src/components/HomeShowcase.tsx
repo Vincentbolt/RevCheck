@@ -55,7 +55,7 @@ export function ProductVideo() {
       <div>
         <h2 id="demo-title">See RevCheck in Action</h2>
         <p className="lp-mut">Discover how RevCheck simplifies commercial verification, identifies discrepancies, prevents revenue leakage, and gives manufacturers greater control over their order-to-payment workflow.</p>
-        <a className="lp-btn" href="https://revcheck-demo.onrender.com/">Explore Live RevCheck <ArrowRight size={16} /></a>
+        <a className="lp-btn" href="/demo">Explore the walkthrough <ArrowRight size={16} /></a>
       </div>
       <DemoPlayer />
     </section>

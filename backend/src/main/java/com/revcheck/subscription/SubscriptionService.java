@@ -37,7 +37,7 @@ public class SubscriptionService {
     private final NotificationService notifications;
     private final com.revcheck.authentication.OrganizationRepository organizations;
 
-    public static final int TRIAL_DAYS = 30;
+    public static final int TRIAL_DAYS = 15;
 
     /** Every new organization starts on the free evaluation plan (trial = evaluation window). */
     @Transactional
@@ -49,8 +49,8 @@ public class SubscriptionService {
             s.setStatus("TRIALING");
             s.setBillingCycle("MONTHLY");
             s.setCurrentPeriodStart(Instant.now());
-            s.setCurrentPeriodEnd(Instant.now().plus(TRIAL_DAYS, ChronoUnit.DAYS));
-            s.setTrialEndsAt(Instant.now().plus(TRIAL_DAYS, ChronoUnit.DAYS));
+            s.setCurrentPeriodEnd(s.getCurrentPeriodStart().plus(TRIAL_DAYS, ChronoUnit.DAYS));
+            s.setTrialEndsAt(s.getCurrentPeriodEnd());
             return subscriptions.save(s);
         });
     }
@@ -203,12 +203,27 @@ public class SubscriptionService {
         }
         for (Subscription s : subscriptions.findByStatus("TRIALING")) {
             Plan p = plans.findById(s.getPlanId()).orElse(null);
-            if (p != null && "FREE".equals(p.getCode()) && s.getTrialEndsAt() != null && s.getTrialEndsAt().isBefore(now)) {
+            if (p == null || !"FREE".equals(p.getCode()) || s.getTrialEndsAt() == null) continue;
+            int days = remainingDays(now, s.getTrialEndsAt());
+            if (days > 0 && days <= 3) {
+                int milestone = days == 1 ? 1 : 3;
+                if (s.getReminderDays() == null || s.getReminderDays() > milestone) {
+                    notifications.pushRoles(s.getOrganizationId(), NotificationService.roles(Role.OWNER, Role.ADMIN),
+                            "TRIAL_REMINDER", "Trial ending soon", "Your trial ends on " + s.getTrialEndsAt().atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                            + " UTC. Choose a plan to continue checking orders.", "/settings/subscription");
+                    s.setReminderDays(milestone);
+                }
+            }
+            if (days == 0) {
                 s.setStatus("EXPIRED");
                 subscriptions.save(s);
                 notifications.pushRoles(s.getOrganizationId(), NotificationService.roles(Role.OWNER, Role.ADMIN), "TRIAL_EXPIRED", "Evaluation period ended", "Choose a plan to keep analysing orders.", "/settings/subscription");
             }
         }
+    }
+
+    static int remainingDays(Instant now, Instant end) {
+        return end.isAfter(now) ? Math.toIntExact(ChronoUnit.DAYS.between(now, end.minusNanos(1)) + 1) : 0;
     }
 
     private BillingRecord issueBillingRecord(Subscription s, String type, String description, BigDecimal amount) {

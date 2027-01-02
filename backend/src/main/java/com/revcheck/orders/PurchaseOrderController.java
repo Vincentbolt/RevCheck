@@ -155,12 +155,12 @@ public class PurchaseOrderController {
         return ApiResponse.ok(service.updateLine(id, lineId, input));
     }
 
+    public record ProductionUpdate(String status, java.math.BigDecimal progressPct) {}
+
     @PostMapping("/{id}/production")
     @PreAuthorize("hasAuthority('perm:*') or hasAuthority('perm:orders:write')")
-    public ApiResponse<PurchaseOrder> production(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-        String status = (String) body.get("status");
-        java.math.BigDecimal progress = body.get("progressPct") == null ? null : new java.math.BigDecimal(body.get("progressPct").toString());
-        return ApiResponse.ok(service.updateProduction(id, status, progress));
+    public ApiResponse<PurchaseOrder> production(@PathVariable UUID id, @RequestBody ProductionUpdate body) {
+        return ApiResponse.ok(service.updateProduction(id, body.status(), body.progressPct()));
     }
 
     @PostMapping("/{id}/link-quotation")

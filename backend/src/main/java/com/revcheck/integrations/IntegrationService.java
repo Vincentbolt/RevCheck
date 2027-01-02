@@ -25,6 +25,7 @@ public class IntegrationService {
     private final WebhookDeliveryRepository deliveries;
     private final SyncRecordRepository syncs;
     private final WebhookDispatcher dispatcher;
+    private final OutboundPolicy outbound;
     private final com.revcheck.customer.CustomerRepository customers;
     private final com.revcheck.product.ProductRepository products;
     private final AuditService audit;
@@ -77,12 +78,13 @@ public class IntegrationService {
 
     @Transactional
     public Map<String, Object> createWebhook(String url, List<String> events) {
-        if (url == null || !url.startsWith("https://") && !url.startsWith("http://")) throw ApiException.badRequest("Webhook URL must start with http(s)://");
-        try { URI.create(url).toURL(); } catch (Exception e) { throw ApiException.badRequest("Webhook URL is not valid."); }
+        outbound.checked(url);
+        if (events != null && events.stream().anyMatch(e -> e == null || !(WebhookDispatcher.EVENTS.contains(e) || "PING".equals(e) || "*".equals(e))))
+            throw ApiException.badRequest("Choose CHANGE_APPROVED, CHARGE_MISSING or PING.");
         WebhookEndpoint w = new WebhookEndpoint();
         w.setUrl(url.trim());
         w.setSecret(UUID.randomUUID().toString().replace("-", ""));
-        w.setEvents(json.valueToTree(events == null || events.isEmpty() ? List.of("*") : events));
+        w.setEvents(json.valueToTree(events == null || events.isEmpty() ? List.of("PING") : events));
         endpoints.save(w);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", w.getId()); out.put("secret", w.getSecret()); out.put("note", "Store this signing secret now; it is not shown again.");
@@ -101,9 +103,7 @@ public class IntegrationService {
     @Transactional
     public int testWebhook(UUID id) {
         WebhookEndpoint w = endpoints.findById(id).orElseThrow(() -> ApiException.notFound("Webhook"));
-        int n = dispatcher.publish(w.getOrganizationId(), "ping", Map.of("message", "RevCheck webhook test", "at", Instant.now().toString()));
-        deliveries.findByStatusAndNextRetryAtBeforeOrderByCreatedAtAsc("PENDING", Instant.now().plusSeconds(1)).forEach(d -> dispatcher.deliver(d.getId()));
-        return n;
+        return dispatcher.ping(w);
     }
 
     @Transactional(readOnly = true)
@@ -123,8 +123,9 @@ public class IntegrationService {
         s.setDirection("INBOUND");
         s.setEntityType(r.entityType() == null ? "CUSTOMERS" : r.entityType().toUpperCase());
         UUID org = UserPrincipal.current().organizationId();
+        var destination = outbound.checked(r.url());
         try {
-            var request = RestClient.create().get().uri(URI.create(r.url()));
+            var request = outbound.client().get().uri(destination);
             if (r.apiKey() != null && !r.apiKey().isBlank()) request = request.header("Authorization", "Bearer " + r.apiKey());
             JsonNode root = request.retrieve().body(JsonNode.class);
             JsonNode records = r.recordPath() == null || r.recordPath().isBlank() ? root : at(root, r.recordPath());

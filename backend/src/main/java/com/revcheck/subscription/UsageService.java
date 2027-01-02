@@ -45,7 +45,8 @@ public class UsageService {
     @Transactional
     public int consumeOrder(UUID org) {
         Subscription s = subscriptions.findLockedByOrganizationId(org).orElseThrow(() -> ApiException.forbidden("No subscription found for this organization."));
-        if (!java.util.Set.of("TRIALING", "ACTIVE").contains(s.getStatus()) || ("TRIALING".equals(s.getStatus()) && s.getTrialEndsAt() != null && s.getTrialEndsAt().isBefore(java.time.Instant.now()))) {
+        if (!java.util.Set.of("TRIALING", "ACTIVE").contains(s.getStatus()) || ("TRIALING".equals(s.getStatus()) && s.getTrialEndsAt() != null && !s.getTrialEndsAt().isAfter(Instant.now()))) {
+            if ("TRIALING".equals(s.getStatus())) throw ApiException.limitExceeded("Your trial has ended. Choose a plan to continue.");
             throw ApiException.limitExceeded("Your subscription is " + s.getStatus().toLowerCase() + ". Renew it to continue analysing orders.");
         }
         Plan p = plans.findById(s.getPlanId()).orElseThrow();
@@ -74,6 +75,10 @@ public class UsageService {
         Plan p = plans.findById(s.getPlanId()).orElse(null);
         String period = p != null && "FREE".equals(p.getCode()) ? "TOTAL" : LocalDate.now(ZoneOffset.UTC).toString().substring(0, 7);
         int used = counters.findByOrganizationIdAndPeriodAndMetric(org, period, "ORDERS").map(UsageCounter::getValue).orElse(0);
+        if (s.getTrialEndsAt() != null && ("TRIALING".equals(s.getStatus()) || "EXPIRED".equals(s.getStatus()))) {
+            m.put("trialEndsAt", s.getTrialEndsAt());
+            m.put("trialDaysLeft", SubscriptionService.remainingDays(Instant.now(), s.getTrialEndsAt()));
+        }
         m.put("period", period); m.put("ordersUsed", used); m.put("ordersIncluded", p == null ? 0 : p.getMonthlyOrders());
         m.put("plan", p == null ? null : p.getCode());
         m.put("features", java.util.List.of("CHANGE_MANAGEMENT", "APPROVALS", "RECOVERY", "COPILOT", "WEBHOOKS", "CUSTOM_RULES", "SCHEDULED_REPORTS", "REPORTS_EXPORT")

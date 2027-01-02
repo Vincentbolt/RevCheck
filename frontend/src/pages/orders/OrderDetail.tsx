@@ -272,9 +272,9 @@ export default function OrderDetail() {
         <Field label="Quotation" required><Select value={linkQuotation} onChange={(e) => setLinkQuotation(e.target.value)}><option value="">Select…</option>{(quotations.data?.data ?? []).map((qt) => <option key={qt.id + '/' + qt.version} value={qt.id + '/' + qt.version}>{qt.number} · v{qt.version} · {qt.currency}</option>)}</Select></Field>
       </Modal>
       {production && (
-        <Modal open onClose={() => setProduction(null)} title="Update production status" size="sm" footer={<><Button variant="secondary" onClick={() => setProduction(null)}>Cancel</Button><Button loading={run.loading} onClick={async () => { await act('production', { status: production.status, progressPct: production.progress }); setProduction(null); }}>Save</Button></>}>
-          <Field label="Status"><Select value={production.status} onChange={(e) => setProduction({ ...production, status: e.target.value })}>{['NOT_STARTED', 'IN_PROGRESS', 'PAUSED', 'COMPLETED'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</Select></Field>
-          <Field label={`Progress (${production.progress}%)`}><input type="range" min={0} max={100} value={production.progress} onChange={(e) => setProduction({ ...production, progress: Number(e.target.value) })} className="mt-2 w-full accent-brand-500" /></Field>
+        <Modal open onClose={() => setProduction(null)} title="Update production status" size="sm" footer={<><Button variant="secondary" onClick={() => setProduction(null)}>Cancel</Button><Button loading={run.loading} onClick={async () => { if (await act('production', { status: production.status, progressPct: production.progress })) setProduction(null); }}>Save</Button></>}>
+          <Field label="Status"><Select value={production.status} onChange={(e) => setProduction({ status: e.target.value, progress: e.target.value === 'COMPLETED' ? 100 : e.target.value === 'NOT_STARTED' ? 0 : production.progress })}>{['NOT_STARTED', 'IN_PROGRESS', 'PAUSED', 'COMPLETED'].map((s) => <option key={s} value={s}>{humanize(s)}</option>)}</Select></Field>
+          <Field label={`Progress (${production.progress}%)`}><input type="range" disabled={['NOT_STARTED', 'COMPLETED'].includes(production.status)} min={0} max={100} value={production.progress} onChange={(e) => setProduction({ ...production, progress: Number(e.target.value) })} className="mt-2 w-full accent-brand-500" /></Field>
         </Modal>
       )}
     </div>

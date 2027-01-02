@@ -27,6 +27,7 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class ChangeRequestService {
+    private final com.revcheck.integrations.WebhookDispatcher webhook;
     private static final Map<String, Set<String>> TRANSITIONS = Map.ofEntries(
             Map.entry("DETECTED", Set.of("UNDER_REVIEW", "COSTING_REQUIRED", "REJECTED", "COMMERCIALLY_WAIVED")),
             Map.entry("UNDER_REVIEW", Set.of("COSTING_REQUIRED", "PENDING_INTERNAL_APPROVAL", "REJECTED", "COMMERCIALLY_WAIVED")),
@@ -156,6 +157,9 @@ public class ChangeRequestService {
                 !(d.approved() ? "APPROVED".equals(d.decision()) : waived || "REJECTED".equals(d.decision())))) {
             throw ApiException.badRequest("Choose a consistent customer decision.");
         }
+        if (d.approved() && (d.response() == null || d.response().isBlank())) {
+            throw ApiException.badRequest("Add the customer approval reference or response.");
+        }
         cr.setCustomerResponse(d.response());
         cr.setCustomerRespondedAt(Instant.now());
         if (waived) {
@@ -163,6 +167,7 @@ public class ChangeRequestService {
             record(cr, "CUSTOMER_APPROVAL_PENDING", cr.getStatus(), d.response());
         } else if (d.approved()) {
             cr.setApprovedPrice(cr.getProposedPrice());
+            webhook.publish(cr.getOrganizationId(), "CHANGE_APPROVED", cr.getPurchaseOrderId(), cr.getId());
             cr.setStatus("APPROVED");
             Map<String, Object> snap = new LinkedHashMap<>();
             snap.put("approvedPrice", cr.getApprovedPrice()); snap.put("additionalCost", cr.getAdditionalCost()); snap.put("currency", cr.getCurrency());

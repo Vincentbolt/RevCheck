@@ -17,11 +17,19 @@ function readStored(): Theme {
 let current: Theme = readStored();
 const listeners = new Set<() => void>();
 
-function apply(theme: Theme) {
+function apply(theme: Theme, persist = true) {
   current = theme;
   document.documentElement.classList.toggle('light', theme === 'light');
-  try { localStorage.setItem(KEY, theme); } catch { /* storage unavailable */ }
+  if (persist) try { localStorage.setItem(KEY, theme); } catch { /* storage unavailable */ }
   listeners.forEach((l) => l());
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', event => {
+    if (event.key !== KEY && event.key !== null) return;
+    const stored = readStored();
+    if (stored !== current) apply(stored, false);
+  });
 }
 
 export function getTheme(): Theme { return current; }

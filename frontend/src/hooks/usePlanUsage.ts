@@ -8,6 +8,8 @@ interface PlanUsage {
   ordersUsed: number;
   ordersIncluded: number;
   period: string;
+  trialEndsAt?: string;
+  trialDaysLeft?: number;
 }
 
 export function usePlanUsage() {
@@ -17,6 +19,7 @@ export function usePlanUsage() {
     queryFn: () => api.get<PlanUsage>('/subscription/usage'),
     enabled: Boolean(id),
     staleTime: 30000,
+    refetchOnWindowFocus: true,
   }).data?.data;
 }
 

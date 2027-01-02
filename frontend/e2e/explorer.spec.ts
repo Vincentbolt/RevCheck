@@ -13,7 +13,7 @@ for (const width of [320, 768, 1363]) {
     const demo = page.locator('#sectors');
     if (process.env.CAPTURE) await demo.screenshot({path:process.env.CAPTURE + "/home" + width + ".png"});
     for (const [, label] of INDUSTRIES) {
-      const control = demo.getByRole('button', {name:label});
+      const control = demo.getByRole('button', {name:label, exact:true});
       await control.focus();
       await control.press('Enter');
       await expect(control).toHaveAttribute('aria-pressed', 'true');

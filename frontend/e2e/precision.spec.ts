@@ -64,6 +64,7 @@ test('Precision engineering from registration through cleared invoice', async ({
   const order = await api('orders?version=1',po);
   const path = 'orders/'+order.id;
   expect(order.total).toBe(9500);
+  await api(path+'/production',{status:'IN_PROGRESS',progressPct:20},409);
   await api('customers/'+customerId,undefined,409,'DELETE');
   await api(path+'/submit',{},409);
   const issue = (await api(path+'/verify',{})).discrepancies.find((d:{ruleCode:string})=>d.ruleCode==='PRICE_VARIANCE');
@@ -77,6 +78,9 @@ test('Precision engineering from registration through cleared invoice', async ({
   const generate = 'invoices/from-order/'+order.id;
   await api(generate+'?taxAmount=0',{},409);
   expect((await api(path+'/submit',{})).status).toBe('APPROVED');
+  await api(path+'/production',{status:'IN_PROGRESS',progressPct:105},400);
+  expect((await api(path+'/production',{status:'IN_PROGRESS',progressPct:45})).productionProgressPct).toBe(45);
+  expect((await api(path+'/production',{status:'COMPLETED',progressPct:45})).productionProgressPct).toBe(100);
   console.log('PASS customer CRUD, tenant isolation, quote, PO, discrepancy, approval');
   const change = async (title:string) => {
     const cr = await api('change-requests',{purchaseOrderId:order.id,title});
@@ -95,6 +99,7 @@ test('Precision engineering from registration through cleared invoice', async ({
   await api(waived+'/customer-decision',{approved:false,decision:'COMMERCIALLY_WAIVED',response:'Waived by sales'});
   expect((await api(waived)).request.status).toBe('COMMERCIALLY_WAIVED');
   const extra = await change('Dimensional report');
+  await api(extra+'/customer-decision',{approved:true,response:'  '},400);
   await api(extra+'/customer-decision',{approved:true,response:'Signed addendum'});
   await api(extra+'/transition',{to:'INVOICED'},409);
   expect((await api('dashboard')).kpis.unbilledAdditionalWork).toBe(500);

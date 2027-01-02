@@ -11,7 +11,7 @@ import { fmtDate, fmtMoney, fmtNum, humanize } from '../../lib/format';
 
 interface Recovery { id: string; purchaseOrderId: string; changeRequestId?: string; type: string; description: string; amount: number; currency: string; status: string; createdAt: string }
 interface Benefit { id: string; type: string; amount?: number; hoursSaved?: number; sourceType: string; description: string; status: string; createdAt: string }
-interface Roi { verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
+interface Roi { currencyReview?: boolean; verifiedRevenueRecovered: number; verifiedProfitProtected: number; avoidedExpenditure: number; hoursSaved: number; subscriptionSpend: number; grossBenefit: number; netBenefit: number; pendingVerification: number; note?: string }
 
 export default function Recovery() {
   const [params] = useSearchParams();
@@ -24,7 +24,7 @@ export default function Recovery() {
   const [propose, setPropose] = useState(false);
   const [benefit, setBenefit] = useState({ type: 'REVENUE_RECOVERED', amount: '', hoursSaved: '', description: '' });
   const list = useList<Recovery>('/recovery');
-  const summary = useQuery({ queryKey: ['recovery', 'summary'], queryFn: () => api.get<{ recoveredPaid: number; unbilled: number; pendingCount: number }>('/recovery/summary') });
+  const summary = useQuery({ queryKey: ['recovery', 'summary'], queryFn: () => api.get<{ currencyReview?: boolean; recoveredPaid: number; unbilled: number; pendingCount: number }>('/recovery/summary') });
   const benefits = useQuery({ queryKey: ['benefits'], queryFn: () => api.get<Benefit[]>('/benefits') });
   const roi = useQuery({ queryKey: ['roi'], queryFn: () => api.get<Roi>('/benefits/roi') });
   const orders = useList<{ id: string; number: string }>('/orders', {}, 100);
@@ -41,9 +41,9 @@ export default function Recovery() {
         {[['recovery', 'Recovery queue'], ['roi', 'Verified ROI']].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`border px-3 py-1.5 text-[12.5px] font-medium transition ${tab === k ? 'border-white bg-white text-black' : 'border-white/[0.1] text-slate-400 hover:text-white'}`}>{l}</button>)}
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard label="Unbilled approved work" value={s ? fmtMoney(s.unbilled, currency) : '—'} sub={`${s?.pendingCount ?? 0} recovery record(s) pending`} tone="warning" icon={<Receipt className="h-4 w-4" />} />
-        <StatCard label="Recovered & paid" value={s ? fmtMoney(s.recoveredPaid, currency) : '—'} sub="From paid recovery records" tone="success" icon={<CheckCircle2 className="h-4 w-4" />} />
-        <StatCard label="Net verified benefit" value={r ? fmtMoney(r.netBenefit, currency) : '—'} sub={`${r?.pendingVerification ?? 0} awaiting verification`} tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={() => setTab('roi')} />
+        <StatCard label="Unbilled approved work" value={s?.currencyReview ? "Review currencies" : s ? fmtMoney(s.unbilled, currency) : '—'} sub={`${s?.pendingCount ?? 0} recovery record(s) pending`} tone="warning" icon={<Receipt className="h-4 w-4" />} />
+        <StatCard label="Recovered & paid" value={s?.currencyReview ? "Review currencies" : s ? fmtMoney(s.recoveredPaid, currency) : '—'} sub="From paid recovery records" tone="success" icon={<CheckCircle2 className="h-4 w-4" />} />
+        <StatCard label="Net verified benefit" value={r?.currencyReview ? "Review currencies" : r ? fmtMoney(r.netBenefit, currency) : '—'} sub={`${r?.pendingVerification ?? 0} awaiting verification`} tone="success" icon={<ShieldCheck className="h-4 w-4" />} onClick={() => setTab('roi')} />
       </div>
 
       {tab === 'recovery' && (
@@ -68,8 +68,8 @@ export default function Recovery() {
 
       {tab === 'roi' && (
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <SectionCard title="Verified return on RevCheck" subtitle="Only records verified by a finance manager are counted">
-            {r && (
+          <SectionCard title="Verified return on RevCheck" subtitle="Only reviewed benefits are counted">
+            {r && !r.currencyReview && (
               <dl className="space-y-3 text-[13px]">
                 {[['Revenue recovered', r.verifiedRevenueRecovered], ['Profit protected', r.verifiedProfitProtected], ['Expenditure avoided', r.avoidedExpenditure]].map(([l, v]) => <div key={String(l)} className="flex justify-between"><dt className="text-slate-400">{l}</dt><dd className="tabular font-semibold text-emerald-300">{fmtMoney(Number(v), currency)}</dd></div>)}
                 <div className="flex justify-between border-t border-white/[0.08] pt-3"><dt className="text-slate-400">Hours saved</dt><dd className="tabular font-semibold text-slate-100">{fmtNum(r.hoursSaved)} h</dd></div>
@@ -77,7 +77,7 @@ export default function Recovery() {
                 <div className="flex justify-between border-t border-white/[0.08] pt-3"><dt className="font-semibold text-slate-200">Net verified benefit</dt><dd className="tabular text-[16px] font-semibold text-slate-50">{fmtMoney(r.netBenefit, currency)}</dd></div>
               </dl>
             )}
-            <p className="mt-3 text-[11.5px] leading-relaxed text-slate-500">{r?.note} Detected discrepancies are never counted as savings automatically.</p>
+            <p className="mt-3 text-[11.5px] leading-relaxed text-slate-500">{r?.note}</p>
             <div className="mt-3"><Button variant="secondary" size="sm" onClick={() => setPropose(true)}>Propose a benefit</Button></div>
           </SectionCard>
           <SectionCard className="lg:col-span-2" title="Benefit records" subtitle={`${benefits.data?.data.length ?? 0} record(s) · verification requires the finance role`} flush>
@@ -85,7 +85,7 @@ export default function Recovery() {
               {benefits.data?.data.map((b) => (
                 <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1"><p className="truncate text-[13px] text-slate-100">{b.description}</p><p className="text-[11.5px] text-slate-500">{humanize(b.type)} · {humanize(b.sourceType)} · {fmtDate(b.createdAt)}{b.hoursSaved ? ` · ${fmtNum(b.hoursSaved)} h saved` : ''}</p></div>
-                  <span className="tabular text-[13px] font-semibold text-slate-100">{b.amount ? fmtMoney(b.amount, currency) : '—'}</span>
+                  <span className="tabular text-[13px] font-semibold text-slate-100">{b.amount ? (r?.currencyReview ? fmtNum(b.amount) + ' · confirm currency' : fmtMoney(b.amount, currency)) : '—'}</span>
                   <StatusBadge status={b.status} />
                   {isFinance && b.status === 'PENDING_VERIFICATION' && (
                     <div className="flex gap-1">

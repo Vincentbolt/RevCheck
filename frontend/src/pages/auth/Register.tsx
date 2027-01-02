@@ -12,7 +12,7 @@ export default function Register() {
   const { register } = useAuth();
   const { push } = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', email: '', password: '', companyName: '', industry: 'PRECISION_MANUFACTURING', country: 'India', currency: 'INR' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', companyName: '', industry: INDUSTRIES.find(([id]) => id === new URLSearchParams(window.location.search).get('sector'))?.[0] ?? 'PRECISION_MANUFACTURING', country: 'India', currency: 'INR' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value });
@@ -40,7 +40,7 @@ export default function Register() {
   };
 
   return (
-    <AuthShell title="Create your organization" subtitle="Start with a free evaluation — 20 orders, no card required.">
+    <AuthShell title="Create your organization" subtitle="Start your 15-day free trial with 20 orders. No card required.">
       <form className="space-y-4" onSubmit={submit} noValidate>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Your name" required error={errors.name}><Input value={form.name} onChange={set('name')} autoComplete="name" required /></Field>

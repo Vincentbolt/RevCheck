@@ -6,7 +6,7 @@ for (const width of [320, 390, 768, 1363]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
     const demo = page.getByRole('region', { name: 'See RevCheck in Action' });
-    await expect(demo.getByRole('link', { name: 'Explore Live RevCheck' })).toHaveAttribute('href', 'https://revcheck-demo.onrender.com/');
+    await expect(demo.getByRole('link', { name: 'Explore the walkthrough' })).toHaveAttribute('href', '/demo');
     const story = page.getByRole('region', { name: 'From Quotation to Payment. Every Detail Connected.' });
     await expect(story.getByRole('button', { name: 'Play story' })).toBeVisible();
     const stages = story.locator('button[aria-pressed]');

@@ -10,6 +10,16 @@ import java.time.Instant;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SubscriptionTest {
+    @Test void trialBoundary() {
+        Instant end = Instant.parse("2027-01-16T00:00:00Z");
+        assertEquals(15, SubscriptionService.TRIAL_DAYS);
+        assertEquals(15, SubscriptionService.remainingDays(end.minusSeconds(15*86400),end));
+        assertEquals(3, SubscriptionService.remainingDays(end.minusSeconds(3*86400),end));
+        assertEquals(1, SubscriptionService.remainingDays(end.minusNanos(1),end));
+        assertEquals(0, SubscriptionService.remainingDays(end,end));
+        assertEquals(0, SubscriptionService.remainingDays(end.plusSeconds(1),end));
+    }
+
     @ParameterizedTest
     @CsvSource({"1350,13770","2700,27540","6750,68850","20,204","40,408","100,1020"})
     void listPrices(String monthly, String yearly) {
