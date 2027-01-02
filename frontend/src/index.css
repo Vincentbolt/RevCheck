@@ -510,3 +510,5 @@ html.light .rc-work .recharts-cartesian-axis-tick-value { fill:var(--chart-axis)
 html.light .rc-work .recharts-cartesian-axis-line { stroke:var(--edge); }
 html.light .rc-work .text-emerald-400 { color:#03674d; }
 html.light .rc-work :is(.text-amber-300,.text-amber-400,.text-amber-300\/90) { color:#924009; }
+html.light .rc-work :is(.border-slate-500\/20, .border-slate-500\/25):not(a:hover, :focus-visible) { border-color:var(--divider); }
+html.light .rc-work textarea.border-slate-500\/40:not(:focus) { border-color:var(--field-edge); }
