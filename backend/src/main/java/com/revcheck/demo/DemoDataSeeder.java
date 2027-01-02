@@ -294,7 +294,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             BenefitRecord b2 = benefits.createManual(ctx.orgId(), "PROFIT_PROTECTED", new BigDecimal(ctx.primary() ? "2100000" : "95000"), null, "Price and quantity discrepancies corrected before acceptance (demo)");
             BenefitRecord b3 = benefits.createManual(ctx.orgId(), "HOURS_SAVED", null, new BigDecimal(ctx.primary() ? "640" : "75"), "Manual comparison effort avoided (demo)");
             benefits.createManual(ctx.orgId(), "PROFIT_PROTECTED", new BigDecimal(ctx.primary() ? "640000" : "22000"), null, "Awaiting finance verification (demo)");
-            for (BenefitRecord b : List.of(b1, b2, b3)) if (b != null) benefits.decide(b.getId(), true, null);
+            for (BenefitRecord b : List.of(b1, b2, b3)) if (b != null) benefits.decide(b.getId(), true, "DEMO-" + b.getId());
         }));
         if (ctx.primary()) {
             Path dir = generateSampleDocuments(ctx);

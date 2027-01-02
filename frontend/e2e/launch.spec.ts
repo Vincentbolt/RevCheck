@@ -39,6 +39,20 @@ test('Trial, all reports and currency-safe dashboard',async({baseURL,request})=>
   expect(trial.ordersIncluded).toBe(20);
   await api('subscription/change',{planCode:'BUSINESS',billingCycle:'MONTHLY'});
   expect((await api('subscription/usage')).trialDaysLeft).toBeUndefined();
+  const verify = async (id:string, reason:string, status:number) => {
+    const res = await request.post('/api/v1/benefits/'+id+'/decision',{headers:{Authorization:'Bearer '+token},data:{verify:true,reason}});
+    expect(res.status()).toBe(status);
+  };
+  const sale = await api('benefits',{type:'REVENUE_RECOVERED',amount:900,description:'Sample sale'});
+  const saving = await api('benefits',{type:'EXPENDITURE_AVOIDED',amount:150,description:'Sample costs'});
+  await verify(sale.id,'',400);
+  await verify(sale.id,'QA-A',200);
+  await verify(sale.id,'QA-B',409);
+  await verify(saving.id,' qa-a ',409);
+  await verify(saving.id,'QA-B',200);
+  const ledger=await api('benefits/roi');
+  expect(ledger.verifiedRevenueRecovered).toBe(900);
+  expect(ledger.grossBenefit).toBe(150);
   const uploads:{csv:string}[]=[];
   const allowHooks=process.env.REVCHECK_INTEGRATION_HOSTS==='hooks.example.invalid';
   const endpoint=allowHooks ? await api('integrations/webhooks',{url:'https://hooks.example.invalid/qa',events:['CHANGE_APPROVED','CHARGE_MISSING']}) : undefined;
@@ -86,4 +100,31 @@ test('Trial, all reports and currency-safe dashboard',async({baseURL,request})=>
   expect(reports.length).toBeGreaterThan(10);
   for(const report of reports) await api('reports/'+report.code);
   console.log('Report queries',reports.length);
+});
+
+test('Packaging imports preserve mapped fields and drafts across quote and PO editors',async({page,request,baseURL})=>{
+  test.skip(process.env.REVCHECK_LOCAL_QA !== '1');
+  expect(new URL(baseURL!).hostname).toBe('127.0.0.1');
+  const credentials={email:randomUUID()+'@example.invalid',password:randomUUID()+'Az9!'};
+  const registered=await request.post('/api/v1/auth/register',{data:{...credentials,name:'QA owner',companyName:'CSV QA',country:'India',industry:'PACKAGING_MANUFACTURERS',currency:'INR'}});
+  expect(registered.ok()).toBeTruthy();
+  await page.goto('/login');
+  await page.getByLabel(/email/i).fill(credentials.email);
+  await page.getByLabel(/^password$/i).fill(credentials.password);
+  await page.getByRole('button',{name:/sign in/i}).click();
+  await expect(page).toHaveURL(/dashboard/);
+  for (const [i,url] of ['/quotations/new','/orders/new','/orders/new'].entries()) {
+    await page.goto(url);
+    await page.getByText('Import line items from CSV').click();
+    await page.getByLabel('Import lines CSV').setInputFiles({name:'sample.csv',mimeType:'text/csv',buffer:Buffer.from(
+      'description,quantity,unit,Rate,materialGrade,drawingRevision,currency\nBlue tray,20,PCS,4.96,FBB,V4,INR\nRed tray,10,PCS,5,FBB,V3,INR')});
+    if (i<2) {
+      await page.getByLabel('Map unitPrice').selectOption({label:'Rate'});
+      await page.getByLabel(/Remember header/).check();
+    } else await expect(page.getByLabel('Map unitPrice')).toHaveValue('Rate');
+    await page.getByRole('button',{name:'Add reviewed lines'}).click();
+    await expect(page.locator('input[value="Blue tray"]')).toHaveCount(1);
+    await expect(page.locator('input[value="Red tray"]')).toHaveCount(1);
+    if(i) await expect(page.getByLabel('Artwork revision').first()).toHaveValue('V4');
+  }
 });

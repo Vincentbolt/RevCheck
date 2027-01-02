@@ -205,6 +205,7 @@ public final class VerificationEngine {
         }
         // Material grade
         String[][] specs = {{"materialGrade", ql.getMaterialGrade(), pl.getMaterialGrade()},
+                {"drawingNumber", ql.getDrawingNumber(), pl.getDrawingNumber()},
                 {"drawingRevision", ql.getDrawingRevision(), pl.getDrawingRevision()},
                 {"finish", ql.getFinish(), pl.getFinish()}, {"tolerances", ql.getTolerances(), pl.getTolerances()}};
         for (String[] spec : specs) {
@@ -224,6 +225,12 @@ public final class VerificationEngine {
                     copy(base, "costImpactPerOrder", costDelta), calculated ? "Obtain engineering approval for the material change and price the cost difference via a change request." : "Ask estimation to cost the alternative material before accepting the order.", ql.getId(), pl.getId());
         }
         // Drawing revision
+        String drawing = upper(ql.getDrawingNumber()), receivedDrawing = upper(pl.getDrawingNumber());
+        if (drawing != null && receivedDrawing != null && !drawing.equals(receivedDrawing))
+            add(out, rules, "TECHNICAL", "drawingNumber", "REFERENCE_CHANGED", "Technical reference changed",
+                    "The order names a different drawing or specification.", drawing, receivedDrawing, null,
+                    BigDecimal.ZERO, "REQUIRES_CONFIRMATION", "HIGH", "QUALITY", "QUALITY_ENGINEER", copy(base),
+                    "Confirm the correct reference with the buyer before release.", ql.getId(), pl.getId());
         String qd = upper(ql.getDrawingRevision()), pd = upper(pl.getDrawingRevision());
         if (pd != null && qd != null && !qd.equals(pd)) {
             add(out, rules, "TECHNICAL", "drawingRevision", "DRAWING_REVISION_CHANGE", "Drawing revision changed",

@@ -97,7 +97,7 @@ export default function Dashboard() {
           <p className="text-slate-400">{sector.check}</p>
           {usage?.plan && can(user?.permissions, 'subscription:read') && (
             <Link className="mt-1 inline-block text-xs text-slate-400 hover:underline" to="/settings/subscription">
-              {humanize(usage.plan)} · {usage.ordersUsed}{usage.ordersIncluded ? ' / ' + usage.ordersIncluded : ''} orders {usage.period === 'TOTAL' ? 'in evaluation' : 'this month'}{usage.trialDaysLeft != null && (usage.trialDaysLeft ? ' · Trial ends ' + new Date(usage.trialEndsAt!).toLocaleDateString() + ' · ' + usage.trialDaysLeft + ' days left' : ' · Trial ended')} · Manage plan
+              {humanize(usage.plan)} · {usage.ordersUsed}{usage.ordersIncluded ? ' / ' + usage.ordersIncluded : ''} orders {usage.period === 'TOTAL' ? 'in evaluation' : 'this month'}{usage.trialDaysLeft != null && (usage.trialDaysLeft ? ' · Trial ends ' + new Date(usage.trialEndsAt!).toLocaleDateString() + ' · ' + usage.trialDaysLeft + (usage.trialDaysLeft === 1 ? ' day left' : ' days left') : ' · Trial ended')} · Manage plan
             </Link>
           )}
         </div>
@@ -309,13 +309,13 @@ export default function Dashboard() {
             <SectionCard title="Most frequently changed specifications" subtitle="Fields customers change most often on their orders" flush>
               <BarList items={d.frequentSpecChanges.slice(0, 6).map((f) => ({ key: f.field_name, label: f.field_name.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()), value: f.count, tone: COLORS.sky }))} format={(v) => `${fmtNum(v)}×`} to={(k) => `/discrepancies?field=${encodeURIComponent(k)}`} />
             </SectionCard>
-            <SectionCard title="Verified return on RevCheck" subtitle="Only reviewed benefits are counted">
+            <SectionCard title="Verified return on RevCheck" subtitle="Net benefit excludes recovered sales and hours">
               {k!.subscriptionRoi.currencyReview ? <p>{k!.subscriptionRoi.note}</p> : <div className="flex min-h-[180px] flex-wrap justify-center items-center gap-5">
                 <div className="relative h-[150px] w-[150px] shrink-0">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={[{ name: 'Revenue recovered', value: k!.subscriptionRoi.verifiedRevenueRecovered }, { name: 'Profit protected', value: k!.subscriptionRoi.verifiedProfitProtected }, { name: 'Expenditure avoided', value: k!.subscriptionRoi.avoidedExpenditure }]} dataKey="value" innerRadius={52} outerRadius={70} paddingAngle={3} stroke="none">
-                        <Cell fill={COLORS.emerald} /><Cell fill={COLORS.brand} /><Cell fill={COLORS.sky} />
+                      <Pie data={[{ name: 'Profit protected', value: k!.subscriptionRoi.verifiedProfitProtected }, { name: 'Expenditure avoided', value: k!.subscriptionRoi.avoidedExpenditure }]} dataKey="value" innerRadius={52} outerRadius={70} paddingAngle={3} stroke="none">
+                        <Cell fill={COLORS.brand} /><Cell fill={COLORS.sky} />
                       </Pie>
                       <Tooltip {...chartTooltip} formatter={(v) => [fmtMoney(Number(v), currency), undefined]} />
                     </PieChart>

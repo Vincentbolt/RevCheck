@@ -1,3 +1,4 @@
+import LineImport from '../../components/LineImport';
 import { profileFor } from '../../lib/industries';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -388,7 +389,12 @@ export default function QuotationEditor() {
 
               <SectionCard title="Line items" subtitle={`${lines.length} line${lines.length === 1 ? '' : 's'} · pick a product to fill its description, part number and unit cost`}
                 actions={<Button type="button" size="sm" variant="secondary" onClick={() => { setLines((ls) => [...ls, blankLine()]); }}><Plus className="h-3.5 w-3.5" />Add line</Button>}>
-                {errors.lines && <p className="mb-3 text-[12.5px] font-medium text-rose-400" role="alert">{errors.lines}</p>}
+                <LineImport scope={user?.organizationId + ':quote:'+user?.id} currency={header.currency || orgCurrency} onApply={rows=>setLines(previous=>{
+                const initial=blankLine();
+                const pristine=previous.length===1 && Object.entries(previous[0]).every(([k,v])=>k==='key' || v===initial[k as keyof typeof initial]);
+                return [...(pristine ? [] : previous), ...rows.map(row=>({ ...blankLine(), ...row }))];
+              })}/>
+              {errors.lines && <p className="mb-3 text-[12.5px] font-medium text-rose-400" role="alert">{errors.lines}</p>}
                 <div className="space-y-3">
                   {lines.map((l, idx) => {
                     const p = `${l.key}.`;
@@ -436,10 +442,10 @@ export default function QuotationEditor() {
                             {specsOpen && (
                               <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
                                 <Field label={sector.grade}><Input value={l.materialGrade} onChange={(e) => setLine(l.key, { materialGrade: e.target.value })} placeholder="EN19" /></Field>
-                                <Field label="Drawing number"><Input value={l.drawingNumber} onChange={(e) => setLine(l.key, { drawingNumber: e.target.value })} className="font-mono" /></Field>
+                                <Field label={sector.document}><Input value={l.drawingNumber} onChange={(e) => setLine(l.key, { drawingNumber: e.target.value })} className="font-mono" /></Field>
                                 <Field label={sector.revision}><Input value={l.drawingRevision} onChange={(e) => setLine(l.key, { drawingRevision: e.target.value })} className="font-mono" placeholder="V1" /></Field>
-                                <Field label="Tolerances"><Input value={l.tolerances} onChange={(e) => setLine(l.key, { tolerances: e.target.value })} placeholder="±0.05 mm" /></Field>
-                                <Field label="Finish"><Input value={l.finish} onChange={(e) => setLine(l.key, { finish: e.target.value })} placeholder="Anodised" /></Field>
+                                <Field label={sector.tolerance}><Input value={l.tolerances} onChange={(e) => setLine(l.key, { tolerances: e.target.value })} placeholder={sector.tolerance} /></Field>
+                                <Field label={sector.finish}><Input value={l.finish} onChange={(e) => setLine(l.key, { finish: e.target.value })} placeholder={sector.finish} /></Field>
                                 <Field label="Process notes"><Input value={l.processNotes} onChange={(e) => setLine(l.key, { processNotes: e.target.value })} /></Field>
                               </div>
                             )}

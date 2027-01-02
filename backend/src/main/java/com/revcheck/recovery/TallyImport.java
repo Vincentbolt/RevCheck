@@ -46,7 +46,7 @@ public class TallyImport {
         Set<String> numbers = new HashSet<>();
         Set<UUID> seenOrders = new HashSet<>();
         List<Review> results = new ArrayList<>();
-        if (batch.invoices().stream().mapToInt(u -> u.csv().length()).sum() > 500000)
+        if (batch.invoices().stream().mapToInt(u -> u.csv().getBytes(java.nio.charset.StandardCharsets.UTF_8).length).sum() > 500000)
             throw ApiException.badRequest("Keep the batch under 500 KB.");
         for (Upload upload : batch.invoices()) {
             if ((upload.confirmOrder() != null) != confirming)

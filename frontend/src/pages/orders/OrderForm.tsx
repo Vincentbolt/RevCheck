@@ -1,3 +1,5 @@
+import { orderPreview, lineAmount } from '../../lib/orderPreview';
+import LineImport from '../../components/LineImport';
 import OrderReview from '../../components/OrderReview';
 import { profileFor } from '../../lib/industries';
 import { useEffect, useMemo, useState } from 'react';
@@ -54,9 +56,7 @@ export default function OrderForm() {
     setLines((ls) => ls.map((l, idx) => (idx === i ? { ...l, productId: pid, description: l.description || p?.name || '', partNumber: l.partNumber || p?.code || '', unit: l.unit || p?.unit || 'PCS' } : l)));
   };
 
-  const subtotal = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * (1 - (Number(l.discountPct) || 0) / 100), 0);
-  const tax = subtotal * ((Number(form.taxPct) || 0) / 100);
-  const total = (subtotal - subtotal * ((Number(form.discountPct) || 0) / 100)) + tax;
+  const {subtotal,tax,total} = orderPreview(lines,form.discountPct,form.taxPct);
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -66,6 +66,8 @@ export default function OrderForm() {
     const bad = lines.findIndex((l) => !l.description.trim());
     if (bad >= 0) e[`line.${bad}.description`] = 'Description is required';
     if (lines.some((l) => Number(l.quantity) <= 0)) e.lines = 'Each line needs a quantity greater than zero';
+    if (lines.some(l=>!l.unit.trim() || !l.unitPrice.trim() || Number(l.unitPrice)<0 || Number(l.discountPct)<0 || Number(l.discountPct)>100))
+      e.lines = 'Enter a unit, a non-negative price and a discount between 0 and 100%.';
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -77,7 +79,7 @@ export default function OrderForm() {
     discountPct: form.discountPct || '0',
     taxPct: form.taxPct || '0',
     quotationId: form.quotationId?.split("/")[0] || undefined,
-    lines: lines.map((l) => ({ ...l, quantity: l.quantity || '0', unitPrice: l.unitPrice || '0', discountPct: l.discountPct || '0', productId: l.productId || undefined })),
+    lines: lines.map((l) => ({ ...l, unitCost: l.unitCost || undefined, quantity: l.quantity || '0', unitPrice: l.unitPrice || '0', discountPct: l.discountPct || '0', productId: l.productId || undefined })),
   });
 
   const save = useAction(async (input: OrderInput) => (editing ? api.put(`/orders/${id}`, input) : api.post('/orders' + (input.quotationId ? '?version=' + form.quotationId?.split('/')[1] : ''), input)), {
@@ -147,7 +149,12 @@ export default function OrderForm() {
               <h3 className="text-[16.5px] font-semibold tracking-[-0.01em] text-slate-100">Order lines</h3>
               <Button variant="secondary" size="sm" onClick={() => setLines((ls) => [...ls, emptyLine()])}><Plus className="h-3.5 w-3.5" /> Add line</Button>
             </div>
-            {errors.lines && <p className="px-6 pt-3 text-[12px] font-medium text-rose-400">{errors.lines}</p>}
+            <LineImport scope={user?.organizationId + ':order:'+user?.id} currency={form.currency} onApply={rows=>setLines(previous=>{
+                const initial=emptyLine();
+                const pristine=previous.length===1 && Object.entries(previous[0]).every(([k,v])=>k==='key' || v===initial[k as keyof typeof initial]);
+                return [...(pristine ? [] : previous), ...rows.map(row=>({ ...emptyLine(), ...row }))];
+              })}/>
+              {errors.lines && <p className="px-6 pt-3 text-[12px] font-medium text-rose-400">{errors.lines}</p>}
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-white/[0.05] text-[12.5px]">
                 <thead className="bg-white/[0.02] text-left">
@@ -162,12 +169,18 @@ export default function OrderForm() {
                       <td className="td w-56"><Input aria-label="Description" value={l.description} onChange={(e) => setLine(i, 'description', e.target.value)} />{errors[`line.${i}.description`] && <p className="mt-1 text-[11px] text-rose-400">{errors[`line.${i}.description`]}</p>}</td>
                       <td className="td w-28"><Input aria-label={sector.part} value={l.partNumber} onChange={(e) => setLine(i, 'partNumber', e.target.value)} /></td>
                       <td className="td w-28"><Input aria-label={sector.grade} value={l.materialGrade} onChange={(e) => setLine(i, 'materialGrade', e.target.value)} /></td>
-                      <td className="td w-24"><Input aria-label={sector.revision} value={l.drawingRevision} onChange={(e) => setLine(i, 'drawingRevision', e.target.value)} /></td>
-                      <td className="td w-20"><Input aria-label="Quantity" type="number" min="0" step="0.01" value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></td>
+                      <td className="td w-24"><Input aria-label={sector.revision} value={l.drawingRevision} onChange={(e) => setLine(i, 'drawingRevision', e.target.value)} />
+                        <details className="mt-1 text-xs">
+                          <summary className="cursor-pointer text-brand-400">Specs</summary>
+                          {([['drawingNumber',sector.document],['tolerances',sector.tolerance],['finish',sector.finish]] as const).map(([k,label])=>
+                            <Field key={k} label={label}><Input value={l[k] ?? ''} onChange={e=>setLine(i,k,e.target.value)} /></Field>)}
+                          {l.unitCost !== undefined && <Field label="Imported unit cost"><Input type="number" min="0" step="0.0001" value={l.unitCost} onChange={e=>setLine(i,'unitCost',e.target.value)}/></Field>}
+                        </details></td>
+                      <td className="td w-20"><Input aria-label="Quantity" type="number" min="0.0001" step="0.0001" value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} /></td>
                       <td className="td w-20"><Input aria-label="Unit" value={l.unit} onChange={(e) => setLine(i, 'unit', e.target.value)} /></td>
-                      <td className="td w-28"><Input aria-label="Unit price" type="number" min="0" step="0.01" value={l.unitPrice} onChange={(e) => setLine(i, 'unitPrice', e.target.value)} /></td>
+                      <td className="td w-28"><Input aria-label="Unit price" type="number" min="0" step="0.0001" value={l.unitPrice} onChange={(e) => setLine(i, 'unitPrice', e.target.value)} /></td>
                       <td className="td w-20"><Input aria-label="Discount percent" type="number" min="0" step="0.01" value={l.discountPct} onChange={(e) => setLine(i, 'discountPct', e.target.value)} /></td>
-                      <td className="td w-32 text-right tabular font-semibold text-slate-100">{fmtMoney((Number(l.quantity) || 0) * (Number(l.unitPrice) || 0) * (1 - (Number(l.discountPct) || 0) / 100), form.currency)}</td>
+                      <td className="td w-32 text-right tabular font-semibold text-slate-100">{fmtMoney(lineAmount(l), form.currency)}</td>
                       <td className="td w-10"><Button variant="ghost" size="sm" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, idx) => idx !== i))}><Trash2 className="h-3.5 w-3.5" /></Button></td>
                     </tr>
                   ))}

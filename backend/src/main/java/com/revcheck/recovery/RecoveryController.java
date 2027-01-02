@@ -30,7 +30,7 @@ public class RecoveryController {
 
     public record PaymentRequest(@NotNull @DecimalMin("0.01") BigDecimal amount, String method, String reference, UUID requestId) {}
     public record BenefitRequest(@NotBlank String type, BigDecimal amount, BigDecimal hoursSaved, String description) {}
-    public record DecisionRequest(boolean verify, String reason) {}
+    public record DecisionRequest(@jakarta.validation.constraints.NotNull Boolean verify, @jakarta.validation.constraints.Size(max=300) String reason) {}
 
     // ── Invoices ────────────────────────────────────────────────────────
     @GetMapping("/invoices")
@@ -124,7 +124,7 @@ public class RecoveryController {
 
     @PostMapping("/benefits/{id}/decision")
     @PreAuthorize("(hasAuthority('perm:*') or hasAuthority('perm:benefits:verify')) and @usageService.allowed('RECOVERY')")
-    public ApiResponse<BenefitRecord> decide(@PathVariable UUID id, @RequestBody DecisionRequest r) { return ApiResponse.ok(benefits.decide(id, r.verify(), r.reason())); }
+    public ApiResponse<BenefitRecord> decide(@PathVariable UUID id, @Valid @RequestBody DecisionRequest r) { return ApiResponse.ok(benefits.decide(id, r.verify(), r.reason())); }
 
     @GetMapping("/benefits/roi")
     public ApiResponse<Map<String, Object>> roi() { return ApiResponse.ok(benefits.roi(UserPrincipal.current().organizationId())); }
